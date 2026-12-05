@@ -7,4 +7,4 @@ A private expense tracker that runs entirely in your browser.
 - The page locks itself after a period of inactivity. You can also lock it yourself from the sidebar.
 - **Your passphrase cannot be recovered.** Use **Security → Download encrypted backup** regularly. A backup also lets you move your data to another browser or device.
 
-`src/` holds the source files and the build script (`python3 src/build.py <vendor-dir>`) that produce the site.
+`src/` keeps the source for reference: the dashboard (`index.source.html`), the lock screen (`lock.js`) and the script that builds the site (`build.py`). The script expects its original layout: `index.html` at the top, with `build.py` and `lock.js` in `hosted/`.
