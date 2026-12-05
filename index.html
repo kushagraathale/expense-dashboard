@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; form-action 'none'; base-uri 'none'; object-src 'none'; manifest-src 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<script src="lock.js"></script>
+<title>Expense Dashboard</title>
+<style>
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Manrope;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/manrope-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Manrope;font-style:normal;font-weight:700;font-display:swap;src:url(fonts/manrope-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Manrope;font-style:normal;font-weight:800;font-display:swap;src:url(fonts/manrope-latin-800-normal.woff2) format('woff2')}
+/* VOICE work: a personal money tool, calm and exact
+   IDEA a bank's monthly statement turned into a live control panel
+   PICTURE the month's running spend climbing against the budget pace line, projection dashed to month end
+   COLOUR white ground, ink #111318, electric blue #2b44ff leads, green for savings, red only when over
+   TYPE Manrope 800 display + Inter text
+   LAYOUT laptop: finding title, four figures, chart beside category limits; phone: stacked title, figures, chart, categories */
+:root,:root[data-theme=dark],:root[data-theme=light]{color-scheme:light;--bg:#fff;--ink:#111318;--mut:#4f5562;--line:#e4e6eb;--soft:#f4f6fb;--tint:#eef1ff;--pri:#2b44ff;--pri2:#c9d1ff;--grn:#14915a;--grnS:#dcf3e7;--red:#d93b3b;--redS:#fde4e4;--amb:#b86e00;--ambS:#fdf0d8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;color:var(--ink);background:#f6f7fa}
+input[type=checkbox],input[type=radio]{accent-color:var(--pri)}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.skip{position:absolute;left:12px;top:-60px;z-index:100;background:var(--ink);color:#fff;padding:10px 14px;border-radius:10px;font-weight:600;text-decoration:none}
+.skip:focus{top:12px}
+body{background:#f6f7fa;font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Manrope,Inter,system-ui,sans-serif;letter-spacing:-.02em;margin:0;line-height:1.1}
+h2{font-size:24px;font-weight:800}
+h3{font-size:17px;font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit}
+.brand{font:800 19px Manrope,sans-serif;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;padding:4px 10px}
+.app{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100vh;background:linear-gradient(90deg,#fff 251px,var(--line) 251px 252px,transparent 252px)}
+.side{position:sticky;top:0;height:100vh;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:16px;padding:20px 14px;overflow-y:auto}
+.wide{width:100%}
+.snav{display:grid;gap:2px}
+.sgrp{font-size:13px;color:var(--mut);margin:14px 12px 4px;font-weight:600}
+.sgrp:first-child{margin-top:0}
+.snav a{display:flex;align-items:center;gap:11px;min-height:42px;padding:0 12px;border-radius:10px;color:#3b404b;text-decoration:none;font-weight:500;font-size:15px}
+.snav a:hover{background:var(--soft);color:var(--ink)}
+.snav a.on{background:var(--tint);color:var(--pri);font-weight:600}
+.snav a svg{width:19px;height:19px;flex:none}
+.snav a span{flex:1}
+.cnt{font-style:normal;font-size:13px;color:var(--mut);background:var(--soft);border-radius:999px;padding:1px 8px;font-variant-numeric:tabular-nums}
+.snav a.on .cnt{background:#fff;color:var(--pri)}
+.sfoot{margin-top:auto;font-size:13px;color:var(--mut);padding:12px 10px 0;border-top:1px solid var(--line)}
+.sfoot p{margin:6px 0 0;line-height:1.45}
+.mainc{min-width:0;display:flex;flex-direction:column}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:14px max(16px,3vw);background:rgba(246,247,250,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.ttl{margin-right:auto;min-width:0}
+.ttl h1{font-size:22px;font-weight:800;margin:0;outline:none}
+.ttl p{margin:2px 0 0;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{padding:24px max(16px,3vw) 64px;width:100%;max-width:1320px}
+main .wrap{max-width:none;margin:0;padding:0}
+.view{display:none}.view.on{display:block}
+.find{font-size:clamp(26px,3.2vw,38px);font-weight:800;text-wrap:balance;max-width:28ch}
+.menu{display:none}.menu svg{width:22px;height:22px}
+.scrim{display:none}
+.lnk{font-size:14px;font-weight:600;color:var(--pri);text-decoration:none}
+.lnk:hover{text-decoration:underline}
+.rc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 0;border-bottom:1px solid #eef0f3;font-size:15px}
+.rc:last-child{border-bottom:0}
+.rc small{grid-column:1;color:var(--mut);font-size:13px}
+.rc b{grid-row:1/3;grid-column:2;align-self:center;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tw{display:grid;grid-template-columns:3.2em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px;padding:6px 0}
+.tw .tr u{background:var(--grn)}
+.tw .num{text-align:right;font-variant-numeric:tabular-nums}
+.brand i{width:22px;height:22px;border-radius:6px;background:var(--pri);display:inline-block;position:relative}
+.brand i::after{content:"";position:absolute;left:5px;right:5px;bottom:5px;height:7px;border-left:3px solid #fff;border-bottom:3px solid #fff;transform:skewX(-20deg)}
+.mnav{display:flex;align-items:center;gap:4px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:3px}
+.mnav b{min-width:9.5em;text-align:center;font-weight:600;white-space:nowrap}
+.ib{width:40px;height:40px;border:0;background:transparent;border-radius:9px;cursor:pointer;font-size:20px;line-height:1}
+.ib:hover{background:var(--soft)}
+.ib:disabled{opacity:.3;cursor:default;background:transparent}
+.sync{font-size:13px;color:var(--ink);font-weight:500;white-space:normal}
+.sync::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--grn);margin-right:6px;vertical-align:1px}
+.sync.warn::before{background:var(--amb)}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:600;font-size:15px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn:hover{border-color:#c5c9d3}
+.btn.p{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.p:hover{background:#1f36e0}
+.btn.s{min-height:36px;padding:0 12px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px;box-shadow:0 0 0 5px var(--pri2)}
+.sample{display:none;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;background:#fff;border:1px dashed #aab4ff;border-radius:10px;padding:8px 12px;margin-bottom:16px;width:fit-content}
+.sample.on{display:flex}
+.lede{color:var(--mut);margin:10px 0 0;max-width:70ch}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0 16px}
+.kpi{background:#fff;border-radius:14px;padding:14px 16px;border:1px solid var(--line)}
+.kpi .l{font-size:13px;color:var(--mut);font-weight:500}
+.kpi .v{font:800 clamp(22px,2.6vw,30px)/1.15 Manrope,sans-serif;letter-spacing:-.02em;margin:4px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .d{font-size:13px;color:var(--mut);white-space:pre-line}
+.meter{height:6px;border-radius:3px;background:var(--soft);margin-top:8px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--pri);border-radius:3px}
+.g2{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px}
+.g2.top-al{align-items:start}
+a.btn{text-decoration:none}
+.kpi .v.tx{white-space:normal;font-size:clamp(18px,2vw,22px);line-height:1.2;margin:8px 0 4px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.ch p{margin:0;font-size:13px;color:var(--mut)}
+.fig{position:relative;min-height:330px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--mut);paint-order:stroke;stroke:#fff;stroke-width:4px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:6px}
+.legend span::before{content:"";display:inline-block;width:16px;height:3px;margin-right:6px;vertical-align:3px;background:var(--pri)}
+.legend .pace::before{background:repeating-linear-gradient(90deg,#9aa0ad 0 4px,transparent 4px 7px)}
+.legend .proj::before{background:repeating-linear-gradient(90deg,var(--pri) 0 4px,transparent 4px 7px)}
+.cats{display:grid;gap:10px}
+.cr{display:grid;grid-template-columns:8.5em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.cr .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr{position:relative;height:10px;background:var(--soft);border-radius:5px}
+.tr i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--pri)}
+.tr i.o{background:var(--red)}.tr i.w{background:#e69a1e}
+.tr u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);border-radius:1px}
+.cr .a{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cr .a small{display:block;color:var(--mut);font-size:13px}
+.empty{color:var(--mut);font-size:15px;padding:24px 0;text-align:center}
+.f{display:grid;gap:12px;align-content:start}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:13px;font-weight:600;color:#3b404b}
+input,select,textarea{min-height:44px;font-size:16px;border:1px solid #cfd3db;border-radius:10px;padding:8px 12px;background:#fff;width:100%}
+textarea{min-height:90px;resize:vertical;font-size:14px}
+input:focus,select:focus,textarea:focus{border-color:var(--pri);outline:2px solid var(--pri);outline-offset:0;box-shadow:0 0 0 4px var(--pri2)}
+.seg{display:flex;background:var(--soft);border-radius:10px;padding:3px;gap:3px}
+.seg label{flex:1;display:block}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:38px;border-radius:8px;cursor:pointer;font-weight:600;color:var(--mut)}
+.seg input:checked+span{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.seg input:focus-visible+span{outline:2px solid var(--pri);outline-offset:1px}
+.hint{font-size:13px;color:var(--mut);margin:0}
+.verdict{border-radius:14px;padding:16px;margin-top:4px;display:none}
+.verdict.on{display:block}
+.verdict.g{background:var(--grnS)}.verdict.a{background:var(--ambS)}.verdict.r{background:var(--redS)}
+.verdict b.t{display:block;font:800 26px/1.1 Manrope,sans-serif;letter-spacing:-.02em}
+.verdict.g b.t{color:var(--grn)}.verdict.a b.t{color:var(--amb)}.verdict.r b.t{color:var(--red)}
+.verdict p{margin:6px 0 10px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-size:14px}
+.facts div{background:rgba(255,255,255,.7);border-radius:10px;padding:8px 10px}
+.facts b{display:block;font-size:16px;white-space:nowrap}
+.ai{white-space:pre-wrap;font-size:15px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px;display:none}
+.ai.on{display:block}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:14px 0}
+.tools label{flex:1 1 12em}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;border-bottom:1px solid var(--line);padding:8px}
+td{padding:6px 8px;border-bottom:1px solid #eef0f3;vertical-align:middle}
+td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.dt{white-space:nowrap;color:var(--mut)}
+td select{min-height:36px;padding:4px 8px;font-size:14px;width:auto;max-width:11em}
+.neg{color:var(--grn)}
+.x{display:flex;gap:4px;justify-content:flex-end}
+.tbtn{min-width:36px;height:36px;border:0;background:transparent;border-radius:8px;cursor:pointer;color:var(--mut);font-size:14px;padding:0 8px}
+.tbtn:hover{background:var(--soft);color:var(--ink)}
+.foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--mut);padding-top:10px}
+.drop{border:2px dashed #b9c1ff;border-radius:14px;background:var(--tint);padding:44px 22px;text-align:center;cursor:pointer}
+.drop.hov{background:#e1e6ff;border-color:var(--pri)}
+.drop b{font:800 20px Manrope,sans-serif;display:block}
+.msg{font-size:14px;margin:10px 0 0;min-height:1.4em}
+.msg.err{color:var(--red)}
+.pv{margin-top:16px;display:none}
+.pv.on{display:block}
+.pv .scroll{max-height:440px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.pv th{position:sticky;top:0;background:#fff}
+tr.dup td{opacity:.55}
+.lim{display:grid;grid-template-columns:repeat(auto-fill,minmax(15em,1fr));gap:8px 16px}
+.lim label{grid-template-columns:minmax(0,1fr) 7.5em;align-items:center;font-weight:500}
+.lim input{min-height:40px;padding:6px 10px;text-align:right}
+.split{display:flex;height:34px;border-radius:10px;overflow:hidden;font-size:13px;font-weight:600;margin:6px 0 4px}
+.split i{display:flex;align-items:center;padding:0 10px;white-space:nowrap;overflow:hidden;font-style:normal}
+.hist{display:grid;gap:8px}
+.hr{display:grid;grid-template-columns:6.5em minmax(0,1fr) 6.5em 6.5em 4em;gap:10px;align-items:center;font-size:14px;border:0;background:none;padding:6px 8px;border-radius:10px;text-align:left;cursor:pointer;width:100%}
+.hr:hover,.hr.cur{background:var(--soft)}
+.hr .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hb{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--soft)}
+.hb i{display:block;height:100%}
+.hh{font-size:13px;color:var(--mut);font-weight:600;cursor:default}
+.hh:hover{background:none}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:10px}
+.dl button{min-height:64px;text-align:left;display:grid;justify-content:start;gap:2px;padding:10px 14px}
+.dl button small{font-weight:400;color:var(--mut);font-size:13px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(120px);background:var(--ink);color:#fff;border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;z-index:50;visibility:hidden;transition:transform .25s,visibility .25s;max-width:calc(100vw - 32px);font-size:15px}
+.toast.on{transform:translateX(-50%);visibility:visible}
+.toast button{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer;font-weight:600}
+.toast button:empty{display:none}
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:13px}
+[hidden]{display:none!important}
+dialog{color-scheme:light;background:#fff;border:0;border-radius:18px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px);box-shadow:0 24px 60px rgba(17,19,24,.25);color:var(--ink)}
+dialog::backdrop{background:rgba(17,19,24,.45)}
+.dlg{padding:20px}
+.dlgh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.close{width:40px;height:40px;border:0;border-radius:10px;background:var(--soft);cursor:pointer;font-size:18px}
+.chk{display:flex!important;gap:8px;align-items:center;font-weight:500!important}
+.chk input{width:20px;min-height:20px}
+.buyg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.vempty{border:1px dashed var(--line);border-radius:14px;padding:22px;color:var(--mut);font-size:15px}
+.vempty b{display:block;color:var(--ink);font:700 17px Manrope,sans-serif;margin-bottom:4px}
+td select.pill{max-width:none;width:auto;border:0;background:var(--soft);border-radius:999px;padding:4px 28px 4px 12px;min-height:32px;font-size:13px;font-weight:500;cursor:pointer}
+td select.pill:hover{background:#e8ebf3}
+.limg{display:grid;grid-template-columns:repeat(auto-fill,minmax(14.5em,1fr));gap:10px 20px}
+.li{display:grid;grid-template-columns:minmax(0,1fr) 7.5em;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #eef0f3}
+.li span{font-size:14px;font-weight:500}
+.li small{display:block;font-size:13px;color:var(--mut);font-weight:400}
+.li small.o{color:var(--red)}
+.li input{min-height:40px;padding:6px 10px;text-align:right}
+.impc{display:grid;gap:12px;align-content:start}
+.improw{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.improw label{flex:1 1 14em}
+.fab{display:none}
+.gsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:12px;align-items:stretch;margin-bottom:16px}
+.gsum .kpi .v{font-size:clamp(20px,2.2vw,26px)}
+.gact{display:flex;flex-direction:column;gap:8px;justify-content:center}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,25em),1fr));gap:16px;align-items:start}
+.gc{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:14px}
+.gh{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center}
+.ring{width:76px;height:76px;position:relative}
+.ring svg{width:76px;height:76px;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:800 17px Manrope,sans-serif}
+.gt{font:800 19px/1.2 Manrope,sans-serif;letter-spacing:-.01em;margin:0}
+.gm{font-size:14px;color:var(--mut);margin:2px 0 0}
+.gm b{color:var(--ink);font-weight:600}
+.pill{display:inline-block;font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;margin-top:6px}
+.pill.g{background:var(--grnS);color:#0d6b42}.pill.a{background:var(--ambS);color:#8a5200}.pill.r{background:var(--redS);color:#a42828}.pill.n{background:var(--soft);color:var(--mut)}.pill.d{background:var(--pri);color:#fff}
+.gf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.gf div{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--mut)}
+.gf b{display:block;font-size:15px;color:var(--ink);white-space:nowrap}
+.gb{display:flex;gap:8px;flex-wrap:wrap}
+.gc details{font-size:14px}
+.gc summary{cursor:pointer;color:var(--mut);font-weight:500;min-height:28px}
+.cl{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;margin-top:6px}
+.cl span{color:var(--mut)}
+.cl .num{text-align:right;font-variant-numeric:tabular-nums}
+.gc .ai{margin-top:0}
+.gmini{display:grid;gap:12px}
+.gmr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:14px}
+.gmr .tr{grid-column:1/-1;height:8px}
+@media(max-width:900px){.gsum{grid-template-columns:repeat(2,minmax(0,1fr))}.gact{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}}
+@media(max-width:600px){.gf{grid-template-columns:repeat(2,minmax(0,1fr))}.gsum{grid-template-columns:minmax(0,1fr)}.gact .btn{flex:1}}
+@media(prefers-reduced-motion:reduce){.toast,.side{transition:none}}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr);background:none}.side{position:fixed;left:0;top:0;bottom:0;width:min(280px,86vw);z-index:60;transform:translateX(-100%);transition:transform .2s,visibility .2s;visibility:hidden}.side.open{transform:none;visibility:visible;box-shadow:0 0 40px rgba(17,19,24,.18)}.scrim.on{display:block;position:fixed;inset:0;background:rgba(17,19,24,.4);z-index:55}.menu{display:inline-flex;align-items:center;justify-content:center}.g2,.buyg{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.toast{bottom:88px}.ttl p{display:none}.ttl h1{font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top{gap:8px}.mnav b{min-width:5.5em!important}.tools [data-open-add]{display:none}.fab{display:flex;position:fixed;right:16px;bottom:16px;z-index:30;width:56px;height:56px;border-radius:16px;font-size:28px;box-shadow:0 8px 20px rgba(43,68,255,.35);padding:0}.row{grid-template-columns:minmax(0,1fr)}.row.two{grid-template-columns:repeat(2,minmax(0,1fr))}.cr{grid-template-columns:7.5em minmax(0,1fr) auto}.mnav b{min-width:7.5em}.hr{grid-template-columns:4.5em minmax(0,1fr) 5.5em}.hr .h4,.hr .h5{display:none}.facts{grid-template-columns:minmax(0,1fr)}
+table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'ds num' 'dt dt' 'ct xx';column-gap:10px;padding-block:10px;border-bottom:1px solid #eef0f3}.stack td{border:0;padding:1px 0}.stack td.ds{grid-area:ds;font-weight:500}.stack td.num{grid-area:num}.stack td.dt{grid-area:dt;font-size:13px}.stack td.md{display:none}.stack td.ct{grid-area:ct;padding-top:6px}.stack td.xx{grid-area:xx;align-self:end}}
+body.locked .app,body.locked .fab,body.locked .skip{display:none!important}
+.lock{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:linear-gradient(160deg,#eef1ff,#f6f7fa 55%)}
+.lkc{width:min(440px,100%);background:#fff;border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:0 20px 50px rgba(17,19,24,.08);display:grid;gap:14px}
+.lkc h1{font-size:26px;font-weight:800;margin:0}
+.lkc p{margin:0;color:var(--mut);font-size:15px}
+.pw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.lkmsg{min-height:1.4em;font-size:14px;margin:0;color:var(--ink)}
+.lkmsg.err{color:var(--red)}
+.lkmeter{height:6px;background:var(--soft);border-radius:3px;overflow:hidden}
+.lkmeter i{display:block;height:100%;width:0;transition:width .2s}
+.lkrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:14px}
+.linkbtn{background:none;border:0;color:var(--pri);font-weight:600;cursor:pointer;padding:8px 0;min-height:44px}
+.lkbox{border:1px solid var(--redS);background:#fff7f7;border-radius:12px;padding:12px;display:grid;gap:8px;font-size:14px}
+.shield{width:44px;height:44px;border-radius:12px;background:var(--tint);display:grid;place-items:center;color:var(--pri)}
+.sbtns{display:flex;gap:6px;margin-top:10px}
+.sbtns .btn{flex:1;min-height:38px;font-size:13px;padding:0 8px}
+.secsec{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
+</style>
+</head>
+<body>
+<div class="lock" id="lock" hidden>
+ <div class="lkc">
+  <div class="shield" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+  <form id="lkUnlock" class="f" hidden>
+   <h1>Expenses is locked</h1>
+   <p>Enter your passphrase to decrypt your data. It never leaves this device.</p>
+   <label for="lkPass">Passphrase</label>
+   <div class="pw"><input type="password" id="lkPass" autocomplete="current-password" required><button class="btn" type="button" data-show-pass="lkPass" aria-pressed="false">Show</button></div>
+   <button class="btn p" type="submit">Unlock</button>
+   <div class="lkrow"><button class="linkbtn" type="button" id="lkForgot">Forgot passphrase?</button><button class="linkbtn" type="button" id="lkRestoreBtn">Restore a backup</button></div>
+   <div class="lkbox" id="lkEraseBox" hidden>
+    <b>Your data can't be recovered without the passphrase.</b>
+    <span>That's what keeps it safe. You can erase everything stored in this browser and start again, or restore a backup if you know its passphrase.</span>
+    <label for="lkEraseTxt">Type ERASE to delete all data in this browser</label>
+    <div class="pw"><input id="lkEraseTxt" autocomplete="off"><button class="btn" type="button" id="lkEraseGo" style="color:var(--red)">Erase</button></div>
+   </div>
+  </form>
+  <form id="lkSetup" class="f" hidden>
+   <h1>Protect your dashboard</h1>
+   <p>Choose a passphrase. Everything you enter is encrypted with it in this browser and nothing is sent anywhere. There's no reset: if you forget it, the data can't be recovered.</p>
+   <label for="lkNew">New passphrase (at least 10 characters)</label>
+   <div class="pw"><input type="password" id="lkNew" autocomplete="new-password" required><button class="btn" type="button" data-show-pass="lkNew" aria-pressed="false">Show</button></div>
+   <div class="lkmeter" aria-hidden="true"><i id="lkBar"></i></div><span class="hint" id="lkStr" aria-live="polite"></span>
+   <label for="lkConf">Type it again</label>
+   <input type="password" id="lkConf" autocomplete="new-password" required>
+   <button class="btn p" type="submit">Encrypt and continue</button>
+   <div class="lkrow"><span class="hint">Moving from another browser?</span><button class="linkbtn" type="button" id="lkRestoreBtn2">Restore a backup</button></div>
+  </form>
+  <p class="lkmsg" id="lkMsg" role="alert"></p>
+  <input type="file" id="lkRestore" accept=".json,application/json" hidden>
+ </div>
+</div>
+<a class="skip" href="#main" id="skip">Skip to content</a>
+<div class="app">
+<aside class="side" id="side" aria-label="Main menu">
+ <div class="brand"><i aria-hidden="true"></i>Expenses</div>
+ <button class="btn p wide" id="openAdd" type="button">+ Add expense</button>
+ <nav class="snav">
+  <p class="sgrp">Track</p>
+  <a href="#overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Overview</span></a>
+  <a href="#transactions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span>Transactions</span><em class="cnt" id="navCnt"></em></a>
+  <a href="#import"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span>Upload statement</span></a>
+  <p class="sgrp">Plan</p>
+  <a href="#goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg><span>Goals</span><em class="cnt" id="goalCnt"></em></a>
+  <a href="#budget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Budget &amp; limits</span></a>
+  <a href="#buy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2L5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg><span>Should I buy it?</span></a>
+  <p class="sgrp">Review</p>
+  <a href="#reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/></svg><span>History &amp; reports</span></a>
+ </nav>
+ <div class="sfoot"><span class="sync" id="sync">Sample data</span><p id="foot"></p><div class="sbtns"><button class="btn" type="button" data-lock>Lock</button><button class="btn" type="button" data-security>Security</button></div></div>
+</aside>
+<div class="scrim" id="scrim"></div>
+<div class="mainc">
+<header class="top">
+ <button class="ib menu" id="menuBtn" type="button" aria-label="Open menu" aria-controls="side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+ <div class="ttl"><h1 id="vTitle" tabindex="-1">Overview</h1><p id="vSub"></p></div>
+ <div class="mnav" id="mnav"><button class="ib" id="prev" aria-label="Previous month">‹</button><b id="mlabel" aria-live="polite">December 2026</b><button class="ib" id="next" aria-label="Next month">›</button></div>
+</header>
+<main id="main" tabindex="-1">
+<section class="view" id="overview">
+ <div class="wrap">
+  <div class="sample" id="sampleBar"><span>You're looking at sample expenses. They vanish when you add your first expense or upload a statement.</span><button class="btn s" id="clearSample">Start with an empty dashboard</button></div>
+  <h2 class="find" id="headline">Loading your month…</h2>
+  <p class="lede" id="lede"></p>
+  <div class="kpis" id="kpis"></div>
+  <div class="g2">
+   <div class="card">
+    <div class="ch"><h3>Running spend vs budget pace</h3><p id="chartNote"></p></div>
+    <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Cumulative spending this month compared with budget pace"></svg></div>
+    <div class="legend"><span>Spent so far</span><span class="proj">Projected to month end</span><span class="pace">Even budget pace</span></div>
+   </div>
+   <div class="card">
+    <div class="ch"><h3>Spending by category</h3><p id="catNote"></p></div>
+    <div class="cats" id="cats"></div>
+   </div>
+  </div>
+  <div class="g2" style="margin-top:16px">
+   <div class="card">
+    <div class="ch"><h3>Latest expenses</h3><a class="lnk" href="#transactions">View all</a></div>
+    <div id="recent"></div>
+   </div>
+   <div style="display:grid;gap:16px;align-content:start">
+   <div class="card">
+    <div class="ch"><h3>Goals</h3><a class="lnk" href="#goals">All goals</a></div>
+    <div class="gmini" id="gmini"></div>
+   </div>
+   <div class="card">
+    <div class="ch"><h3>Savings rate, last 6 months</h3><a class="lnk" href="#reports">History</a></div>
+    <div id="trend"></div>
+   </div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="transactions">
+ <div class="wrap">
+  <div class="tools">
+   <label>Search<input id="q" type="search" placeholder="Merchant, category or payment method"></label>
+   <label style="flex:0 1 16em">Category<select id="qCat"><option value="">All categories</option></select></label>
+   <button class="btn p" type="button" data-open-add>+ Add expense</button>
+  </div>
+  <div class="card" style="padding:6px 12px 12px">
+   <div class="scroll"><table class="stack" id="tx"><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Paid with</th><th class="num">Amount</th><th><span class="sr">Actions</span></th></tr></thead><tbody></tbody></table></div>
+   <div class="foot"><span id="txCount"></span><b id="txSum"></b></div>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="goals">
+ <div class="sample" id="gSampleBar"><span>These are example goals. They're replaced when you create your first goal.</span></div>
+ <div class="gsum" id="gsum"></div>
+ <div class="ai" id="gPlanOut" aria-live="polite" style="margin:0 0 16px"></div>
+ <div class="ggrid" id="ggrid"></div>
+</section>
+
+<section class="view" id="buy">
+ <div class="wrap">
+  <div class="buyg">
+   <form class="card f" id="buyForm" autocomplete="off">
+    <label>What do you want to buy?<input id="bItem" placeholder="e.g. Noise-cancelling headphones" required></label>
+    <div class="row two">
+     <label>Price<input type="number" id="bPrice" min="0" step="1" inputmode="decimal" placeholder="0" required></label>
+     <label>Category<select id="bCat"></select></label>
+    </div>
+    <div><span id="needLbl" style="font-size:13px;font-weight:600;color:#3b404b">Is it a need or a want?</span>
+     <div class="seg" role="radiogroup" aria-labelledby="needLbl" style="margin-top:4px"><label><input type="radio" name="bNeed" value="need"><span>Need</span></label><label><input type="radio" name="bNeed" value="want" checked><span>Want</span></label></div></div>
+    <label>Anything else? (optional)<input id="bNote" placeholder="e.g. current pair broke, sale ends Sunday"></label>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn p" type="submit">Check it</button></div>
+   </form>
+   <div>
+    <div class="vempty" id="vEmpty"><b>Your answer appears here</b>Enter what you want and its price. You'll get buy, wait or skip, with the numbers behind it.</div>
+    <div class="verdict" id="verdict" aria-live="polite"></div>
+    <div class="ai" id="bAI" aria-live="polite"></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="import">
+ <div class="wrap">
+  <div class="g2 top-al">
+   <div class="card">
+    <h3 style="margin-bottom:12px">Upload a file</h3>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a statement file"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="var(--pri)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-bottom:6px"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><b>Drop your statement here</b><span class="hint">or click to choose a CSV or PDF file</span></div>
+    <input type="file" id="file" accept=".csv,.txt,.pdf,text/csv,application/pdf" hidden>
+    <p class="msg" id="impMsg" aria-live="polite"></p>
+    <p class="hint">CSV files need a date, a description and an amount (or debit/credit) column. Card payments are skipped and refunds count against spending.</p>
+   </div>
+   <div class="card impc">
+    <h3>Or paste rows</h3>
+    <label>Statement rows<textarea id="paste" style="min-height:150px" placeholder="12/11/2026  SWIGGY BANGALORE  456.00&#10;13/11/2026  AMAZON PAY INDIA  2,199.00&#10;15/11/2026  REFUND FLIPKART  899.00 Cr"></textarea></label>
+    <div class="improw">
+     <label>Dates are written<select id="dOrder"><option value="auto">Detect automatically</option><option value="dmy">Day first (31/12/2026)</option><option value="mdy">Month first (12/31/2026)</option></select></label>
+     <button class="btn" id="readPaste" type="button">Read pasted text</button>
+    </div>
+   </div>
+  </div>
+  <div class="pv card" id="pv" style="margin-top:16px">
+   <div class="ch"><h3 id="pvTitle">Review before importing</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" id="pvCancel">Discard</button><button class="btn s p" id="pvGo">Import</button></div></div>
+   <p class="hint" id="pvNote"></p>
+   <div class="scroll" style="margin-top:10px"><table id="pvT"><thead><tr><th><input type="checkbox" id="pvAll" aria-label="Select all" style="width:20px;min-height:20px"></th><th>Date</th><th>Description</th><th>Category</th><th class="num">Amount</th></tr></thead><tbody></tbody></table></div>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="budget">
+ <div class="wrap">
+  <div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22em),1fr));gap:16px 28px;align-items:start">
+   <div class="f">
+    <div class="row">
+     <label>Currency<select id="sCur"><option value="INR">₹ Indian rupee</option><option value="USD">$ US dollar</option><option value="EUR">€ Euro</option><option value="GBP">£ Pound</option><option value="AED">AED Dirham</option><option value="SGD">S$ Singapore dollar</option><option value="CAD">C$ Canadian dollar</option><option value="AUD">A$ Australian dollar</option></select></label>
+     <label>Monthly take-home income<input type="number" id="sInc" min="0" step="100" inputmode="decimal"></label>
+    </div>
+    <div class="row">
+     <label>Savings goal (% of income)<input type="number" id="sPct" min="0" max="90" step="1"></label>
+     <label>Monthly spending limit<input type="number" id="sCap" min="0" step="100" placeholder="Auto"></label>
+    </div>
+    <p class="hint">Leave the spending limit empty and it becomes income minus your savings goal.</p>
+   </div>
+   <div>
+    <span style="font-size:13px;font-weight:600;color:#3b404b">How your income splits</span>
+    <div class="split" id="split"></div>
+    <p class="hint" id="splitNote"></p>
+   </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+   <div class="ch"><div><h3>Category limits</h3><p class="hint" id="limNote" style="margin-top:4px"></p></div><button class="btn s" id="fitLim" type="button">Scale limits to fit my spending limit</button></div>
+   <div class="limg" id="lim"></div>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="reports">
+ <div class="wrap g2">
+  <div class="card">
+   <div class="ch"><h3>Month by month</h3><p>Click a month to open it</p></div>
+   <div class="hist" id="hist"></div>
+  </div>
+  <div class="card">
+   <div class="ch"><h3>Download reports</h3><p id="dlNote"></p></div>
+   <div class="dl">
+    <button class="btn" data-dl="month">This month's expenses<small>CSV of every transaction</small></button>
+    <button class="btn" data-dl="summary">Category summary<small>CSV: spent, limit, left, share</small></button>
+    <button class="btn" data-dl="report">Monthly report<small>Formatted page to open or print</small></button>
+    <button class="btn" data-dl="all">All months<small>CSV of everything stored</small></button>
+   </div>
+  </div>
+ </div>
+</section>
+</main>
+</div>
+</div>
+<dialog id="addDlg" aria-labelledby="addTitle">
+ <form class="dlg f" id="addForm" autocomplete="off">
+  <div class="dlgh"><h2 id="addTitle">Add an expense</h2><button class="close" type="button" id="aClose" aria-label="Close">✕</button></div>
+  <div class="row two">
+   <label>Amount<input type="number" id="aAmt" step="0.01" min="0" inputmode="decimal" placeholder="0" required></label>
+   <label>Date<input type="date" id="aDate" required></label>
+  </div>
+  <label>Description<input id="aDesc" placeholder="e.g. Swiggy dinner, Uber to office" required list="descList"></label>
+  <datalist id="descList"></datalist>
+  <div class="row two">
+   <label>Category<select id="aCat"></select></label>
+   <label>Paid with<select id="aMeth"><option>Credit card</option><option>UPI</option><option>Debit card</option><option>Cash</option><option>Bank transfer</option></select></label>
+  </div>
+  <p class="hint" id="aHint">The category is picked from the description; change it if it's wrong.</p>
+  <label class="chk"><input type="checkbox" id="aRefund">This is a refund or cashback (reduces spending)</label>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn p" type="submit" id="aSave">Add expense</button><button class="btn" type="submit" id="aMore" value="more">Add and enter another</button><button class="btn" type="button" id="aCancel">Cancel</button></div>
+ </form>
+</dialog>
+<dialog id="goalDlg" aria-labelledby="gTitle">
+ <form class="dlg f" id="goalForm" autocomplete="off">
+  <div class="dlgh"><h2 id="gTitle">New goal</h2><button class="close" type="button" data-close aria-label="Close">✕</button></div>
+  <label>Goal name<input id="gName" required placeholder="e.g. Emergency fund, Goa trip, new laptop"></label>
+  <div class="row two">
+   <label>Type<select id="gType"><option>Emergency fund</option><option>Travel</option><option>Big purchase</option><option>Home</option><option>Vehicle</option><option>Education</option><option>Wedding or event</option><option>Investment</option><option>Pay off debt</option><option>Other</option></select></label>
+   <label>Target amount<input type="number" id="gTarget" min="1" step="1" inputmode="decimal" required></label>
+  </div>
+  <div class="row two">
+   <label>Already saved<input type="number" id="gSaved" min="0" step="1" inputmode="decimal" value="0"></label>
+   <label>Target month<input type="month" id="gDate"></label>
+  </div>
+  <label>Plan to put aside each month<input type="number" id="gMonthly" min="0" step="100" inputmode="decimal" placeholder="Optional"></label>
+  <p class="hint" id="gCalc">Pick a target month to see how much you need each month.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn p" type="submit" id="gSave">Create goal</button><button class="btn" type="button" data-close>Cancel</button><button class="btn" type="button" id="gDel" style="margin-left:auto;color:var(--red)" hidden>Delete goal</button></div>
+ </form>
+</dialog>
+<dialog id="moneyDlg" aria-labelledby="mTitle">
+ <form class="dlg f" id="moneyForm" autocomplete="off">
+  <div class="dlgh"><h2 id="mTitle">Add money</h2><button class="close" type="button" data-close aria-label="Close">✕</button></div>
+  <div class="seg" role="radiogroup" aria-label="Add or withdraw"><label><input type="radio" name="mDir" value="in" checked><span>Add money</span></label><label><input type="radio" name="mDir" value="out"><span>Withdraw</span></label></div>
+  <div class="row two">
+   <label>Amount<input type="number" id="mAmt" min="1" step="1" inputmode="decimal" required></label>
+   <label>Date<input type="date" id="mDate" required></label>
+  </div>
+  <label>Note (optional)<input id="mNote" placeholder="e.g. Diwali bonus, SIP transfer"></label>
+  <p class="hint" id="mHint"></p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn p" type="submit">Save</button><button class="btn" type="button" data-close>Cancel</button></div>
+ </form>
+</dialog>
+<button class="btn p fab" type="button" data-open-add aria-label="Add expense">+</button>
+<dialog id="secDlg" aria-labelledby="secTitle">
+ <div class="dlg f">
+  <div class="dlgh"><h2 id="secTitle">Security</h2><button class="close" type="button" data-close aria-label="Close">✕</button></div>
+  <p class="hint" id="secInfo"></p>
+  <label for="secMin">Lock automatically after</label>
+  <select id="secMin"><option value="2">2 minutes without activity</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select>
+  <div class="secsec">
+   <h3>Backups</h3>
+   <p class="hint">Your data lives only in this browser. Download an encrypted backup regularly; it opens only with your passphrase.</p>
+   <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="secBackup">Download encrypted backup</button><button class="btn" type="button" id="secRestoreBtn">Restore a backup</button></div>
+   <input type="file" id="secRestore" accept=".json,application/json" hidden>
+  </div>
+  <form class="secsec" id="secForm" autocomplete="off">
+   <h3>Change passphrase</h3>
+   <label for="secCur">Current passphrase<input type="password" id="secCur" autocomplete="current-password" required></label>
+   <div class="row two"><label for="secNew">New passphrase<input type="password" id="secNew" autocomplete="new-password" required></label><label for="secConf">Type it again<input type="password" id="secConf" autocomplete="new-password" required></label></div>
+   <div><button class="btn p" type="submit">Change passphrase</button></div>
+  </form>
+  <div class="secsec">
+   <h3>Erase all data</h3>
+   <label for="secErase">Type ERASE to delete everything in this browser</label>
+   <div class="pw"><input id="secErase" autocomplete="off"><button class="btn" type="button" id="secEraseGo" style="color:var(--red)">Erase</button></div>
+  </div>
+  <p class="lkmsg" id="secMsg" role="status"></p>
+ </div>
+</dialog>
+<div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tBtn"></button></div>
+
+<script src="app.js"></script>
+</body>
+</html>
