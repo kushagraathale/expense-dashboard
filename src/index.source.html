@@ -446,6 +446,9 @@ table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;grid-templ
   <div class="tools">
    <label>Search<input id="q" type="search" placeholder="Merchant, category or payment method"></label>
    <label class="sm">Category<select id="qCat"><option value="">All categories</option></select></label>
+   <label class="sm">Dates<select id="qPer"><option value="">This month</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="fy">This financial year</option><option value="cy">This calendar year</option><option value="all">All dates</option><option value="custom">Custom dates…</option></select></label>
+   <label class="sm" id="fromL" hidden>From<input id="qFrom" type="date"></label>
+   <label class="sm" id="toL" hidden>To<input id="qTo" type="date"></label>
    <label class="sm">Sort<select id="qSort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="hi">Largest first</option><option value="lo">Smallest first</option></select></label>
    <a class="btn" href="#import"><svg class="ic" aria-hidden="true"><use href="#i-upload_file"/></svg>Upload statement</a>
   </div>
@@ -668,7 +671,7 @@ const sum=a=>a.reduce((s,t)=>s+t.amt,0);
 const isSpend=x=>S.countTransfers||x.cat!=='Transfers';const spendSum=a=>sum(a.filter(isSpend));
 
 function guess(desc){const d=String(desc||'');const key=mkey(d);if(key&&S.rules[key])return S.rules[key];for(const [c,r] of RULES)if(r.test(d))return c;return 'Other'}
-function mkey(d){return String(d).toLowerCase().replace(/[^a-z ]+/g,' ').replace(/\b(pvt|ltd|india|bangalore|bengaluru|mumbai|delhi|pos|upi|www|com|in)\b/g,' ').trim().split(/\s+/).slice(0,2).join(' ')}
+function mkey(d){return String(d).toLowerCase().replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:transfer(?:red)?|trf|sent|paid)\s+to\s+(?:(?:mr|mrs|ms|miss|dr|m s)\s+)?/,'').replace(/\b(pvt|ltd|india|bangalore|bengaluru|mumbai|delhi|pos|upi|www|com|in)\b/g,' ').trim().split(/\s+/).slice(0,2).join(' ')}
 
 /* ---------- sample data (not saved) ---------- */
 function makeSample(){
@@ -858,13 +861,14 @@ function renderAll(){renderGm();renderTop();renderOverview();renderExtras();rend
 const VIEWS={overview:['Overview'],transactions:['Transactions','Change a category and future uploads from that merchant follow it'],import:['Import','CSV, PDF or pasted rows — each transaction is filed under the month it happened'],budget:['Budget','Your income, savings standard and category limits — changes save as you type'],goals:['Goals','Save towards the things that matter — track progress and get advice'],buy:['Should I buy it?',"Checked against this month's spending, your limits and your savings goal"],reports:['History','Every month is stored separately']};
 let view='overview';
 function renderTop(){$('#mlabel').textContent=innerWidth<600?MON[+cur.slice(5)-1].slice(0,3)+' '+cur.slice(0,4):mName(cur);$('#next').disabled=cur>=thisKey;const n=tx(cur).length;$('#navCnt').textContent=n||'';
- const s=stats(cur);$('#vSub').textContent=view==='overview'?(s.isCur?`${mName(cur)} · day ${s.day} of ${s.D}`:mName(cur)):view==='transactions'?`${mName(cur)} · ${VIEWS.transactions[1]}`:VIEWS[view][1]}
+ const s=stats(cur);$('#vSub').textContent=view==='overview'?(s.isCur?`${mName(cur)} · day ${s.day} of ${s.D}`:mName(cur)):view==='transactions'?`${rng?rLabel():mName(cur)} · ${VIEWS.transactions[1]}`:VIEWS[view][1]}
 function route(){let v=location.hash.slice(1);if(!VIEWS[v]||!document.getElementById('v-'+v))v='overview';const changed=v!==view;view=v;
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
  document.querySelectorAll('.snav a,.tabbar a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');if(a.dataset.ic)a.querySelector('use').setAttribute('href','#i-'+a.dataset.ic+(on?'-fill':''))});
- $('#vTitle').textContent=VIEWS[v][0];$('#mnav').hidden=v==='buy'||v==='import'||v==='goals';document.title=VIEWS[v][0]+' · Expenses';
+ $('#vTitle').textContent=VIEWS[v][0];navHide();document.title=VIEWS[v][0]+' · Expenses';
  renderTop();closeSide(true);if(changed){window.scrollTo(0,0);if(booted)$('#vTitle').focus({preventScroll:true})}if(v==='overview')requestAnimationFrame(drawChart)}
 function go(v){if(location.hash.slice(1)===v)route();else location.hash=v}
+function navHide(){$('#mnav').hidden=view==='buy'||view==='import'||view==='goals'||(view==='transactions'&&!!rng)}
 let booted=false;
 function openSide(){$('#side').classList.add('open');$('#scrim').classList.add('on');$('#menuBtn').setAttribute('aria-expanded','true');setTimeout(()=>$('.snav a.on')?.focus(),50)}
 function closeSide(quiet){const was=$('#side').classList.contains('open');$('#side').classList.remove('open');$('#scrim').classList.remove('on');$('#menuBtn').setAttribute('aria-expanded','false');if(was&&!quiet&&getComputedStyle($('#menuBtn')).display!=='none')$('#menuBtn').focus()}
@@ -937,14 +941,20 @@ function fillSelects(){const o=CATS.map(c=>`<option>${esc(c)}</option>`).join(''
  const q=$('#qCat'),qv=q.value;q.innerHTML='<option value="">All categories</option>'+o;q.value=qv;
  const ds=new Set();for(const k in M)for(const t of M[k])ds.add(t.desc);$('#descList').innerHTML=[...ds].slice(0,200).map(d=>`<option value="${esc(d)}">`).join('')}
 
-let qMeth='';
+let qMeth='',rng=null;
+const fD=d=>+d.slice(8)+' '+MON[+d.slice(5,7)-1].slice(0,3)+' '+d.slice(0,4);
+const inR=t=>(!rng.from||t.date>=rng.from)&&(!rng.to||t.date<=rng.to);
+function perRange(p){if(p==='all')return{from:'',to:''};if(p==='fy'){const y=now.getMonth()>=3?now.getFullYear():now.getFullYear()-1;return{from:y+'-04-01',to:todayStr}}if(p==='cy')return{from:now.getFullYear()+'-01-01',to:todayStr};const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(+p-1));return{from:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,to:todayStr}}
+function rLabel(s){const f=rng&&rng.from,t=rng&&rng.to;return f&&t?(f===t?(s?'on ':'')+fD(f):s?`between ${fD(f)} and ${fD(t)}`:`${fD(f)} – ${fD(t)}`):f?`${s?'from':'From'} ${fD(f)}`:t?`${s?'up to':'Up to'} ${fD(t)}`:s?'yet':'All dates'}
+function findT(id){for(const k in M){const t=M[k].find(x=>x.id===id);if(t)return{k,t}}return null}
 function renderTx(){const q=$('#q').value.trim().toLowerCase(),qc=$('#qCat').value,qs=$('#qSort').value;
- const by={};for(const t of tx(cur)){const m=t.meth||'Not set';by[m]=(by[m]||0)+t.amt}const ms=Object.entries(by).sort((a,b)=>b[1]-a[1]);if(qMeth&&!by[qMeth])qMeth='';
+ $('#qPer').options[0].textContent=mName(cur);const base=rng?Object.values(M).flat().filter(inR):tx(cur);
+ const by={};for(const t of base){const m=t.meth||'Not set';by[m]=(by[m]||0)+t.amt}const ms=Object.entries(by).sort((a,b)=>b[1]-a[1]);if(qMeth&&!by[qMeth])qMeth='';
  $('#mChips').innerHTML=ms.length>1?`<button class="chip" type="button" data-m="" aria-pressed="${!qMeth}">All</button>`+ms.map(([m,v])=>`<button class="chip" type="button" data-m="${esc(m)}" aria-pressed="${qMeth===m}">${esc(m)} <b>${esc(fmtc(v))}</b></button>`).join(''):'';
  const cmp={new:(a,b)=>b.date.localeCompare(a.date),old:(a,b)=>a.date.localeCompare(b.date),hi:(a,b)=>b.amt-a.amt,lo:(a,b)=>a.amt-b.amt}[qs]||((a,b)=>b.date.localeCompare(a.date));
- const rows=tx(cur).filter(t=>(!qc||t.cat===qc)&&(!qMeth||(t.meth||'Not set')===qMeth)&&(!q||(t.desc+' '+t.cat+' '+(t.meth||'')).toLowerCase().includes(q))).sort(cmp);
- const opts=c=>CATS.map(x=>`<option${x===c?' selected':''}>${esc(x)}</option>`).join('');
- $('#tx tbody').innerHTML=rows.length?rows.map(t=>`<tr data-id="${esc(t.id)}"><td class="dt">${esc(+t.date.slice(8)+' '+MON[+t.date.slice(5,7)-1].slice(0,3))}</td><td class="ds">${esc(t.desc)}${t.src==='gmail'?'<span class="etag" title="Added from a bank alert email"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>Email</span>':''}${t.fx?`<span class="fxn">${esc(t.fx)}</span>`:''}</td><td class="ct"><select class="pill" data-cat aria-label="Category for ${esc(t.desc)}">${opts(t.cat)}</select></td><td class="md" style="color:var(--mut);font-size:14px">${esc(t.meth||'')}</td><td class="num${t.amt<0?' neg':''}">${esc(fmt(t.amt))}</td><td class="xx"><div class="x"><button class="tbtn" data-edit aria-label="Edit ${esc(t.desc)}" title="Edit"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="tbtn" data-del aria-label="Delete ${esc(t.desc)}" title="Delete"><svg class="ic" aria-hidden="true"><use href="#i-delete"/></svg></button></div></td></tr>`).join(''):`<tr><td colspan="6" class="empty">${tx(cur).length?'No transactions match your search.':`No transactions in ${esc(mName(cur))} yet. Add one or upload a statement.`}</td></tr>`;
+ const rows=base.filter(t=>(!qc||t.cat===qc)&&(!qMeth||(t.meth||'Not set')===qMeth)&&(!q||(t.desc+' '+t.cat+' '+(t.meth||'')).toLowerCase().includes(q))).sort(cmp);
+ const multiY=new Set(rows.map(t=>t.date.slice(0,4))).size>1;const opts=c=>CATS.map(x=>`<option${x===c?' selected':''}>${esc(x)}</option>`).join('');
+ $('#tx tbody').innerHTML=rows.length?rows.map(t=>`<tr data-id="${esc(t.id)}"><td class="dt">${esc(+t.date.slice(8)+' '+MON[+t.date.slice(5,7)-1].slice(0,3)+(multiY?' '+t.date.slice(0,4):''))}</td><td class="ds">${esc(t.desc)}${t.src==='gmail'?'<span class="etag" title="Added from a bank alert email"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>Email</span>':''}${t.fx?`<span class="fxn">${esc(t.fx)}</span>`:''}</td><td class="ct"><select class="pill" data-cat aria-label="Category for ${esc(t.desc)}">${opts(t.cat)}</select></td><td class="md" style="color:var(--mut);font-size:14px">${esc(t.meth||'')}</td><td class="num${t.amt<0?' neg':''}">${esc(fmt(t.amt))}</td><td class="xx"><div class="x"><button class="tbtn" data-edit aria-label="Edit ${esc(t.desc)}" title="Edit"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button><button class="tbtn" data-del aria-label="Delete ${esc(t.desc)}" title="Delete"><svg class="ic" aria-hidden="true"><use href="#i-delete"/></svg></button></div></td></tr>`).join(''):`<tr><td colspan="6" class="empty">${base.length?'No transactions match your search.':rng?`No transactions ${esc(rLabel(true))}.`:`No transactions in ${esc(mName(cur))} yet. Add one or upload a statement.`}</td></tr>`;
  const xf=S.countTransfers?0:sum(rows.filter(t=>t.cat==='Transfers'));$('#txCount').textContent=`${rows.length} transaction${rows.length===1?'':'s'}${q||qc||qMeth?' shown':''}${xf?` · ${fmt(xf)} in transfers not counted`:''}`;$('#txSum').textContent=rows.length?fmt(sum(rows)-xf):''}
 
 function renderBudget(){$('#sCur').value=S.currency;$('#sXfer').checked=!!S.countTransfers;if(document.activeElement!==$('#sInc'))$('#sInc').value=S.income||'';if(document.activeElement!==$('#sPct'))$('#sPct').value=S.savePct;if(document.activeElement!==$('#sCap'))$('#sCap').value=S.cap||'';
@@ -1050,7 +1060,7 @@ let tT;function toast(m,btn,fn){$('#tMsg').textContent=m;const b=$('#tBtn');b.te
 /* ---------- add / edit ---------- */
 let editing=null,catTouched=false;const dlg=$('#addDlg');
 function defDate(){return cur===thisKey||cur>thisKey?todayStr:`${cur}-${pad(dim(cur))}`}
-function openAdd(t){editing=t?{id:t.id,k:cur}:null;catTouched=!!t;
+function openAdd(t,k){editing=t?{id:t.id,k:k||cur}:null;catTouched=!!t;
  $('#aDate').value=t?t.date:defDate();$('#aAmt').value=t?Math.abs(t.amt):'';$('#aDesc').value=t?t.desc:'';$('#aCat').value=t?t.cat:'Other';$('#aMeth').value=t?(t.meth||'Credit card'):($('#aMeth').value||'Credit card');$('#aRefund').checked=!!t&&t.amt<0;
  $('#addTitle').textContent=t?'Edit expense':'Add an expense';$('#aSave').textContent=t?'Save changes':'Add expense';$('#aMore').hidden=!!t;
  if(!dlg.open){try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}}(t?$('#aDesc'):$('#aAmt')).focus()}
@@ -1069,14 +1079,17 @@ $('#addForm').addEventListener('submit',e=>{e.preventDefault();const more=e.subm
  cur=k;$('#sampleBar').classList.remove('on');syncLabel();renderAll();
  if(more){editing=null;catTouched=false;$('#aAmt').value='';$('#aDesc').value='';$('#aRefund').checked=false;$('#aCat').value='Other';$('#aAmt').focus()}else closeAdd()});
 
-$('#tx').addEventListener('change',e=>{if(!e.target.matches('[data-cat]'))return;const id=e.target.closest('tr').dataset.id;const t=tx(cur).find(x=>x.id===id);if(!t)return;
- t.cat=e.target.value;const mk=mkey(t.desc);if(mk){S.rules[mk]=t.cat;mark('settings')}mark(cur);
- const same=tx(cur).filter(x=>x!==t&&mkey(x.desc)===mk&&x.cat!==t.cat);
- renderOverview();if(same.length)toast(`Apply ${t.cat} to ${same.length} other "${t.desc}" row${same.length>1?'s':''}?`,'Apply',()=>{same.forEach(x=>x.cat=t.cat);mark(cur);renderAll()})});
-$('#tx').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr||!tr.dataset.id)return;const a=tx(cur);const i=a.findIndex(x=>x.id===tr.dataset.id);if(i<0)return;const t=a[i];
- if(e.target.closest('[data-del]')){const k=cur;const arr=tx(k);const j=arr.findIndex(x=>x.id===t.id);arr.splice(j,1);mark(k);renderAll();toast(`Deleted ${t.desc}`,'Undo',()=>{tx(k).splice(j,0,t);mark(k);renderAll()})}
- if(e.target.closest('[data-edit]'))openAdd(t)});
-$('#q').addEventListener('input',renderTx);$('#qCat').addEventListener('change',renderTx);$('#qSort').addEventListener('change',renderTx);
+$('#tx').addEventListener('change',e=>{if(!e.target.matches('[data-cat]'))return;const f=findT(e.target.closest('tr').dataset.id);if(!f)return;const t=f.t;
+ t.cat=e.target.value;const mk=mkey(t.desc);if(mk){S.rules[mk]=t.cat;mark('settings')}mark(f.k);
+ const same=(rng?Object.keys(M).flatMap(k=>M[k].filter(inR).map(x=>({k,x}))):tx(cur).map(x=>({k:cur,x}))).filter(o=>o.x!==t&&mk&&mkey(o.x.desc)===mk&&o.x.cat!==t.cat);
+ renderOverview();if(same.length)toast(`Apply ${t.cat} to ${same.length} other "${t.desc}" row${same.length>1?'s':''}?`,'Apply',()=>{same.forEach(o=>{o.x.cat=t.cat;mark(o.k)});renderAll()})});
+$('#tx').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr||!tr.dataset.id)return;const f=findT(tr.dataset.id);if(!f)return;const t=f.t;
+ if(e.target.closest('[data-del]')){const k=f.k;const arr=tx(k);const j=arr.findIndex(x=>x.id===t.id);arr.splice(j,1);mark(k);renderAll();toast(`Deleted ${t.desc}`,'Undo',()=>{tx(k).splice(j,0,t);mark(k);renderAll()})}
+ if(e.target.closest('[data-edit]'))openAdd(t,f.k)});
+$('#q').addEventListener('input',renderTx);
+$('#qPer').addEventListener('change',()=>{const p=$('#qPer').value;rng=!p?null:p==='custom'?(rng||{from:cur+'-01',to:cur===thisKey?todayStr:cur+'-'+pad(dim(cur))}):perRange(p);
+ if(rng){$('#qFrom').value=rng.from;$('#qTo').value=rng.to}$('#fromL').hidden=$('#toL').hidden=!rng;navHide();renderTop();renderTx();if(p==='custom')$('#qFrom').focus()});
+['#qFrom','#qTo'].forEach(id=>$(id).addEventListener('change',()=>{let f=$('#qFrom').value,t=$('#qTo').value;if(f&&t&&f>t){if(id==='#qFrom')t=f;else f=t;$('#qFrom').value=f;$('#qTo').value=t}rng={from:f,to:t};$('#qPer').value='custom';renderTop();renderTx()}));$('#qCat').addEventListener('change',renderTx);$('#qSort').addEventListener('change',renderTx);
 $('#mChips').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;qMeth=b.dataset.m===qMeth?'':b.dataset.m;renderTx();const n=$(`#mChips [data-m="${CSS.escape(qMeth)}"]`);n&&n.focus()});
 $('#setupGo').onclick=()=>{go('budget');setTimeout(()=>$('#sInc').focus(),60)};$('#setupNo').onclick=()=>{S.setupDone=true;mark('settings');renderSetup()};
 ['#sInc','#sPct','#sCap'].forEach(id=>$(id).addEventListener('input',()=>{S.setupDone=true}));

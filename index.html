@@ -506,6 +506,9 @@ body.locked .app,body.locked .fab,body.locked .skip{display:none!important}
   <div class="tools">
    <label>Search<input id="q" type="search" placeholder="Merchant, category or payment method"></label>
    <label class="sm">Category<select id="qCat"><option value="">All categories</option></select></label>
+   <label class="sm">Dates<select id="qPer"><option value="">This month</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="fy">This financial year</option><option value="cy">This calendar year</option><option value="all">All dates</option><option value="custom">Custom dates…</option></select></label>
+   <label class="sm" id="fromL" hidden>From<input id="qFrom" type="date"></label>
+   <label class="sm" id="toL" hidden>To<input id="qTo" type="date"></label>
    <label class="sm">Sort<select id="qSort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="hi">Largest first</option><option value="lo">Smallest first</option></select></label>
    <a class="btn" href="#import"><svg class="ic" aria-hidden="true"><use href="#i-upload_file"/></svg>Upload statement</a>
   </div>
