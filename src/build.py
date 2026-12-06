@@ -5,7 +5,7 @@ Reads ../index.html (the Claude artifact version) and writes ../site/:
   index.html  markup + styles, strict Content-Security-Policy, lock screen
   app.js      the dashboard script, saving through the encrypted vault
   lock.js     vault, lock screen, auto-lock, backups (copied from hosted/lock.js)
-  fonts/      Inter + Manrope (self-hosted, no Google Fonts requests)
+  fonts/      Roboto, the Material 3 typeface (self-hosted, no Google Fonts requests)
   vendor/     pdf.js 3.11.174 (self-hosted, no CDN requests)
 Usage: python3 hosted/build.py <path to unpacked npm packages>
 """
@@ -36,9 +36,14 @@ s = re.sub(r'<link href="https://fonts\.googleapis\.com[^>]*>\n', '', s)
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
        "font-src 'self'; connect-src 'self'; worker-src 'self' blob:; form-action 'none'; base-uri 'none'; "
        "object-src 'none'; manifest-src 'self'")
+ROBOTO_W = (400, 500, 700)
+SUBSETS = {  # unicode ranges from @fontsource/roboto 5.3.0; latin-ext carries the rupee sign
+    'latin': 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
+    'latin-ext': 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF',
+}
 FONTS = '\n'.join(
-    f"@font-face{{font-family:{fam};font-style:normal;font-weight:{w};font-display:swap;src:url(fonts/{fam.lower()}-latin-{w}-normal.woff2) format('woff2')}}"
-    for fam, ws in (('Inter', (400, 500, 600)), ('Manrope', (600, 700, 800))) for w in ws)
+    f"@font-face{{font-family:Roboto;font-style:normal;font-weight:{w};font-display:swap;src:url(fonts/roboto-{sub}-{w}-normal.woff2) format('woff2');unicode-range:{rng}}}"
+    for sub, rng in SUBSETS.items() for w in ROBOTO_W)
 R('<meta name="viewport" content="width=device-width, initial-scale=1">',
   '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
   f'<meta http-equiv="Content-Security-Policy" content="{CSP}">\n'
@@ -49,26 +54,28 @@ R('<style>\n', '<style>\n' + FONTS + '\n')
 
 # ---------- lock screen + security styles ----------
 R('</style>\n</head>', '''body.locked .app,body.locked .fab,body.locked .skip{display:none!important}
-.lock{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:linear-gradient(160deg,#eef1ff,#f6f7fa 55%)}
-.lkc{width:min(440px,100%);background:#fff;border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:0 20px 50px rgba(17,19,24,.08);display:grid;gap:14px}
-.lkc h1{font-size:26px;font-weight:800;margin:0}
-.lkc p{margin:0;color:var(--mut);font-size:15px}
+.lock{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:var(--md-surface-container-low)}
+.lkc{width:min(440px,100%);background:var(--md-surface-container-high);border-radius:28px;padding:24px;display:grid;gap:16px}
+.lkc h1{font-size:24px;line-height:32px;font-weight:400;margin:0}
+.lkc p{margin:0;color:var(--mut);font-size:14px;line-height:20px}
 .pw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .lkmsg{min-height:1.4em;font-size:14px;margin:0;color:var(--ink)}
 .lkmsg.err{color:var(--red)}
 .lkmeter{height:6px;background:var(--soft);border-radius:3px;overflow:hidden}
 .lkmeter i{display:block;height:100%;width:0;transition:width .2s}
 .lkrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:14px}
-.linkbtn{background:none;border:0;color:var(--pri);font-weight:600;cursor:pointer;padding:8px 0;min-height:44px}
-.lkbox{border:1px solid var(--redS);background:#fff7f7;border-radius:12px;padding:12px;display:grid;gap:8px;font-size:14px}
-.shield{width:44px;height:44px;border-radius:12px;background:var(--tint);display:grid;place-items:center;color:var(--pri)}
+.linkbtn{background:none;border:0;color:var(--md-primary);font:inherit;font-size:14px;font-weight:500;cursor:pointer;padding:8px 12px;min-height:40px;border-radius:20px}
+.linkbtn:hover{background:color-mix(in srgb,var(--md-primary) 8%,transparent)}
+.lkbox{background:var(--md-error-container);color:var(--md-on-error-container);border-radius:12px;padding:16px;display:grid;gap:8px;font-size:14px}
+.shield{width:48px;height:48px;border-radius:16px;background:var(--md-secondary-container);display:grid;place-items:center;color:var(--md-on-secondary-container)}
+.shield .ic{width:24px;height:24px}
 .sbtns{display:flex;gap:6px;margin-top:10px}
 .sbtns .btn{flex:1;min-height:38px;font-size:13px;padding:0 8px}
 .secsec{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
 </style>
 </head>''')
 
-SHIELD = '<div class="shield" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>'
+SHIELD = '<div class="shield" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></div>'
 LOCK_HTML = f'''<div class="lock" id="lock" hidden>
  <div class="lkc">
   {SHIELD}
@@ -190,10 +197,12 @@ lock = (ROOT / 'hosted' / 'lock.js').read_text()
 (OUT / 'lock.js').write_text(lock)
 (OUT / '.nojekyll').write_text('')
 if VEND:
-    for fam, ws in (('inter', (400, 500, 600)), ('manrope', (600, 700, 800))):
-        for w in ws:
-            shutil.copy(VEND / f'fontsource-{fam}-5.1.0/package/files/{fam}-latin-{w}-normal.woff2', OUT / 'fonts')
-        shutil.copy(VEND / f'fontsource-{fam}-5.1.0/package/LICENSE', OUT / 'fonts' / f'{fam.upper()}-LICENSE.txt')
+    for sub in SUBSETS:
+        for w in ROBOTO_W:
+            shutil.copy(VEND / f'fontsource-roboto-5.3.0/package/files/roboto-{sub}-{w}-normal.woff2', OUT / 'fonts')
+    shutil.copy(VEND / 'fontsource-roboto-5.3.0/package/LICENSE', OUT / 'fonts' / 'ROBOTO-LICENSE.txt')
+    # icons are Material Symbols (Apache 2.0), inlined as SVG in index.html
+    shutil.copy(VEND / 'material-symbols/LICENSE', OUT / 'vendor' / 'MATERIAL-SYMBOLS-LICENSE.txt')
     p = VEND / 'pdfjs-dist-3.11.174/package'
     shutil.copy(p / 'build/pdf.min.js', OUT / 'vendor')
     shutil.copy(p / 'build/pdf.worker.min.js', OUT / 'vendor')
