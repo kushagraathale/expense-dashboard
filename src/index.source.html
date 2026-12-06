@@ -386,7 +386,7 @@ table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;grid-templ
   <p class="sgrp">Review</p>
   <a href="#reports"><svg class="ic" aria-hidden="true"><use href="#i-bar_chart"/></svg><span>History &amp; reports</span></a>
  </nav>
- <div class="sfoot"><span class="sync" id="sync">Sample data</span><p id="foot"></p></div>
+ <div class="sfoot"><span class="sync" id="sync">Loading…</span><p id="foot"></p></div>
 </aside>
 <div class="scrim" id="scrim"></div>
 <div class="mainc">
@@ -399,7 +399,6 @@ table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;grid-templ
 <main id="main" tabindex="-1">
 <section class="view" id="v-overview">
  <div class="wrap">
-  <div class="sample" id="sampleBar"><span>You're looking at sample expenses. They vanish when you add your first expense or upload a statement.</span><button class="btn s" id="clearSample">Start with an empty dashboard</button></div>
   <h2 class="find" id="headline">Loading your month…</h2>
   <p class="lede" id="lede"></p>
   <div class="setup" id="setup" hidden><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span id="setupT"></span><button class="btn t s" type="button" id="setupGo">Set up budget</button><button class="btn tx s" type="button" id="setupNo">Keep these</button></div>
@@ -462,7 +461,6 @@ table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;grid-templ
 </section>
 
 <section class="view" id="v-goals">
- <div class="sample" id="gSampleBar"><span>These are example goals. They're replaced when you create your first goal.</span></div>
  <div class="gsum" id="gsum"></div>
  <div class="ai" id="gPlanOut" aria-live="polite" style="margin:0 0 16px"></div>
  <div class="ggrid" id="ggrid"></div>
@@ -661,7 +659,7 @@ const shiftKey=(k,d)=>{const t=new Date(+k.slice(0,4),+k.slice(5)-1+d,1);return 
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 let S={currency:'INR',income:120000,savePct:25,cap:0,limits:{...DEF_LIM},rules:{}};
-let M={};let sample=true;let cur=thisKey;let G=[];let gSample=true;
+let M={};let sample=false;let cur=thisKey;let G=[];let gSample=false;
 let F,FC;
 const setFmt=()=>{const loc=S.currency==='INR'?'en-IN':'en-US';F=new Intl.NumberFormat(loc,{style:'currency',currency:S.currency,maximumFractionDigits:0});FC=new Intl.NumberFormat(loc,{style:'currency',currency:S.currency,notation:'compact',maximumFractionDigits:1})};
 const fmt=v=>F.format(Math.round(v)),fmtc=v=>FC.format(v);setFmt();
@@ -674,16 +672,6 @@ function guess(desc){const d=String(desc||'');const key=mkey(d);if(key&&S.rules[
 function mkey(d){return String(d).toLowerCase().replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim().replace(/^(?:transfer(?:red)?|trf|sent|paid)\s+to\s+(?:(?:mr|mrs|ms|miss|dr|m s)\s+)?/,'').replace(/\b(pvt|ltd|india|bangalore|bengaluru|mumbai|delhi|pos|upi|www|com|in)\b/g,' ').trim().split(/\s+/).slice(0,2).join(' ')}
 
 /* ---------- sample data (not saved) ---------- */
-function makeSample(){
- let s=42;const r=()=>(s=s*16807%2147483647)/2147483647;
- const fixed=[['Monthly rent - NoBroker','Rent & housing',25000,1,'Bank transfer'],['HDFC personal loan EMI','EMI & loans',8000,3,'Bank transfer'],['Airtel postpaid','Bills & utilities',799,5,'Credit card'],['Netflix','Subscriptions',649,8,'Credit card'],['BESCOM electricity',"Bills & utilities",1850,10,'UPI'],['Spotify','Subscriptions',119,12,'Credit card'],['ACT Fibernet broadband','Bills & utilities',1180,14,'Credit card']];
- const vari=[['Swiggy','Food & dining',240,680,8,'UPI'],['Zomato','Food & dining',260,720,4,'Credit card'],['BigBasket','Groceries',900,2600,4,'Credit card'],['Blinkit','Groceries',150,650,6,'UPI'],['Uber','Transport',120,460,9,'UPI'],['HP petrol pump','Fuel',1500,2600,2,'Credit card'],['Amazon.in','Shopping',350,3600,3,'Credit card'],['Myntra','Shopping',900,2800,1,'Credit card'],['Apollo Pharmacy','Health',180,950,1.5,'UPI'],['BookMyShow','Entertainment',420,980,1,'Credit card'],['Starbucks','Food & dining',290,560,3,'Credit card'],['Urban Company salon','Personal care',600,1500,.6,'UPI'],['MakeMyTrip flight','Travel',4200,9800,.35,'Credit card']];
- const out={};
- for(let i=5;i>=0;i--){const k=shiftKey(thisKey,-i);const last=k===thisKey?now.getDate():dim(k);const a=[];
-  for(const [d,c,v,day,m] of fixed)if(day<=last)a.push({id:uid(),date:`${k}-${pad(day)}`,desc:d,cat:c,amt:Math.round(v*(c==='Bills & utilities'&&d.includes('BESCOM')?.8+r()*.4:1)),meth:m});
-  for(const [d,c,lo,hi,f,m] of vari){const n=Math.round(f*(last/dim(k))*(.6+r()*.8));for(let j=0;j<n;j++){a.push({id:uid(),date:`${k}-${pad(1+Math.floor(r()*last))}`,desc:d,cat:c,amt:Math.round(lo+r()*(hi-lo)),meth:m})}}
-  out[k]=a}
- return out}
 
 /* ---------- storage ---------- */
 let db=null,me=null,mode='local';const dirty=new Set();let saving=false,saveT,saveFail=false;
@@ -699,11 +687,11 @@ async function flush(){if(saving)return;saving=true;
  catch(e){saveFail=true;setSync(e&&e.code==='quota_exceeded'?'Storage full — download and remove old months':'Not saved — will retry on next change',true);}
  saving=false;if(dirty.size)flush()}
 addEventListener('pagehide',()=>{if(dirty.size){clearTimeout(saveT);flush()}});document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty.size){clearTimeout(saveT);flush()}});
-function leaveSample(){if(!sample)return;sample=false;M={};$('#sampleBar').classList.remove('on');dirty.add('settings')}
+function leaveSample(){if(!sample)return;sample=false;M={};dirty.add('settings')}
 async function boot(){
  try{const L=JSON.parse(localStorage.getItem(LS)||'null');if(L&&L.S)S={...S,...L.S,limits:{...DEF_LIM,...(L.S.limits||{})}};if(L&&L.M&&Object.keys(L.M).some(k=>L.M[k].length)){M=L.M;sample=false}if(L&&Array.isArray(L.G)&&L.G.length){G=L.G;gSample=false}}catch(e){}
- if(sample)M=makeSample();else tidyData(true);if(gSample)G=sampleGoals();
- $('#sampleBar').classList.toggle('on',sample);setFmt();renderAll();syncLabel();
+ tidyData(true);
+ setFmt();renderAll();syncLabel();
  const C=window.claude;if(!C||!C.use)return;
  try{const [u,d]=await Promise.all([C.use('user'),C.use('db')]);const id=u?await u.id():null;
   if(d&&id){db=d;me=id;mode='db';setSync('Loading saved data…',true);
@@ -712,11 +700,11 @@ async function boot(){
    const nm={};let ns=null;for(const doc of snap.docs){const v=JSON.parse(JSON.stringify(doc.data()||{}));if(doc.id==='gmail-task')readTask(v);if(doc.id==='goals'&&Array.isArray(v.list)&&v.list.length){G=JSON.parse(JSON.stringify(v.list));gSample=false}if(doc.id==='settings')ns=v;else if(doc.id.startsWith('m-')&&Array.isArray(v.txns))nm[doc.id.slice(2)]=v.txns}
    if(ns)S={...S,...ns,limits:{...DEF_LIM,...(ns.limits||{})},rules:{...(ns.rules||{})}};
    if(Object.keys(nm).length){M=nm;sample=false}
-   else if(!sample){for(const k of Object.keys(M))dirty.add(k);dirty.add('settings');flush()}
+   else if(!sample){for(const k of Object.keys(M))if(M[k].length)dirty.add(k);dirty.add('settings');flush()}
    if(gSample===false&&!snap.docs.some(d=>d.id==='goals')){dirty.add('goals');flush()}
    if(tidyData())renderAll();
    try{db.collection(`data/users/${me}`).where('kind','==','inbox').onSnapshot(sn=>absorbInbox(sn.docs),()=>{});db.collection(`data/users/${me}`).where('kind','==','state').onSnapshot(sn=>{for(const d of sn.docs)if(d.id==='gmail-task')readTask(d.data());renderGmStatus()},()=>{})}catch(e){}
-   $('#sampleBar').classList.toggle('on',sample);setFmt();renderAll();syncLabel()}}
+   setFmt();renderAll();syncLabel()}}
  catch(e){setSync("Couldn't load saved data — using this browser",true);mode='local'}
  try{SAMPLE=await C.use('sample')}catch(e){}
  try{DL=await C.use('downloads')}catch(e){}
@@ -976,10 +964,6 @@ function renderHist(){const ks=Object.keys(M).filter(k=>M[k].length||k===thisKey
 /* ---------- goals ---------- */
 const mAdd=(k,n)=>shiftKey(k,n);
 const monthsBetween=(a,b)=>(+b.slice(0,4)-+a.slice(0,4))*12+(+b.slice(5)-+a.slice(5));
-function sampleGoals(){const c=(d,a,n)=>({id:uid(),date:`${mAdd(thisKey,-d)}-0${1+d%8}`,amt:a,note:n});
- return [{id:uid(),name:'Emergency fund',type:'Emergency fund',target:360000,saved:120000,date:mAdd(thisKey,12),monthly:15000,contribs:[c(2,15000,'Monthly transfer'),c(1,15000,'Monthly transfer'),c(0,10000,'Monthly transfer')]},
-  {id:uid(),name:'Goa trip with friends',type:'Travel',target:60000,saved:12000,date:mAdd(thisKey,4),monthly:8000,contribs:[c(1,8000,''),c(0,4000,'')]},
-  {id:uid(),name:'New laptop',type:'Big purchase',target:110000,saved:20000,date:mAdd(thisKey,8),monthly:6000,contribs:[c(1,6000,''),c(0,6000,'')]}]}
 function gInfo(g){const done=g.contribs.reduce((a,c)=>a+c.amt,0);const have=Math.max(0,(+g.saved||0)+done);const rem=Math.max(0,g.target-have);const pct=g.target?Math.min(100,have/g.target*100):0;
  const left=g.date?Math.max(1,monthsBetween(thisKey,g.date)+1):null;const need=left?rem/left:null;const plan=+g.monthly||0;
  const thisM=g.contribs.filter(c=>c.date.slice(0,7)===thisKey).reduce((a,c)=>a+c.amt,0);
@@ -993,7 +977,7 @@ const ring=(pct,col)=>{const r=32,c=2*Math.PI*r;return `<svg viewBox="0 0 76 76"
 const stCol={g:'var(--grnF)',a:'var(--ambF)',r:'var(--redF)',n:'var(--pri)',d:'var(--pri)'};
 const mLong=k=>k?MON[+k.slice(5)-1].slice(0,3)+' '+k.slice(0,4):'—';
 const gAI={};
-function renderGoals(){$('#goalCnt').textContent=G.length||'';$('#gSampleBar').classList.toggle('on',gSample);
+function renderGoals(){$('#goalCnt').textContent=G.length||'';
  const inf=G.map(gInfo);const tHave=inf.reduce((a,i)=>a+i.have,0),tTarget=G.reduce((a,g)=>a+g.target,0);
  const tNeed=inf.reduce((a,i)=>a+(i.rem>0?(i.need??i.plan):0),0);const saveGoal=S.income*S.savePct/100;const surplus=S.income-avgSpend();
  $('#gsum').innerHTML=`<div class="kpi"><div class="l">Saved towards goals</div><div class="v">${esc(fmt(tHave))}</div><div class="d">of ${esc(fmt(tTarget))} · ${tTarget?Math.round(tHave/tTarget*100):0}%</div><div class="meter"><i style="width:${tTarget?tHave/tTarget*100:0}%"></i></div></div>
@@ -1008,7 +992,7 @@ function renderGoals(){$('#goalCnt').textContent=G.length||'';$('#gSampleBar').c
   ${recent.length?`<details><summary>${recent.length} contribution${recent.length>1?'s':''}</summary><div class="cl">${recent.slice(0,12).map(c=>`<span>${esc(+c.date.slice(8)+' '+MON[+c.date.slice(5,7)-1].slice(0,3)+' '+c.date.slice(2,4))}</span><span>${esc(c.note||'')}</span><span class="num ${c.amt<0?'':'neg'}">${c.amt<0?'−':'+'}${esc(fmt(Math.abs(c.amt)))}</span><button class="tbtn" data-gc="${esc(c.id)}" aria-label="Remove contribution of ${esc(fmt(c.amt))}">✕</button>`).join('')}</div></details>`:''}
   </article>`}).join(''):`<div class="vempty"><b>No goals yet</b>Create a goal for anything you're saving towards: an emergency fund, a trip, a laptop, a down payment.</div>`;
  const top=G.map((g,i)=>[g,inf[i]]).sort((a,b)=>(a[1].rem<=0)-(b[1].rem<=0)||a[1].left-b[1].left).slice(0,3);
- $('#gmini').innerHTML=top.length?top.map(([g,f])=>`<div class="gmr"><span>${esc(g.name)}</span><span class="pill ${f.cls}" style="margin:0">${esc(f.st)}</span><div class="tr"><i style="width:${f.pct}%;background:${stCol[f.cls]}"></i></div><small class="hint">${esc(fmt(f.have))} of ${esc(fmt(g.target))}${g.date?' · by '+esc(mLong(g.date)):''}</small></div>`).join('')+(gSample?`<p class="hint">These are example goals. <a class="lnk" href="#goals" style="margin:0;padding:0">Set your own</a></p>`:''):`<p class="empty" style="padding:8px 0">No goals yet. <a class="lnk" href="#goals">Create one</a></p>`}
+ $('#gmini').innerHTML=top.length?top.map(([g,f])=>`<div class="gmr"><span>${esc(g.name)}</span><span class="pill ${f.cls}" style="margin:0">${esc(f.st)}</span><div class="tr"><i style="width:${f.pct}%;background:${stCol[f.cls]}"></i></div><small class="hint">${esc(fmt(f.have))} of ${esc(fmt(g.target))}${g.date?' · by '+esc(mLong(g.date)):''}</small></div>`).join(''):`<p class="empty" style="padding:8px 0">No goals yet. <a class="lnk" href="#goals">Create one</a></p>`}
 function leaveGSample(){if(gSample){gSample=false;G=[];Object.keys(gAI).forEach(k=>delete gAI[k])}}
 function openDlg(d){try{d.showModal()}catch(e){d.setAttribute('open','')}}
 document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)c.closest('dialog').close()});
@@ -1076,7 +1060,7 @@ $('#addForm').addEventListener('submit',e=>{e.preventDefault();const more=e.subm
  if(editing){const a=tx(editing.k);const i=a.findIndex(x=>x.id===editing.id);if(i>=0)a.splice(i,1);mark(editing.k)}
  tx(k).push(t);mark(k);if(catTouched){const mk=mkey(desc);if(mk&&guess(desc)!==t.cat){S.rules[mk]=t.cat;mark('settings')}}
  toast(`${wasEdit?'Updated':'Added'} ${desc} · ${fmt(t.amt)} · ${t.cat}`);
- cur=k;$('#sampleBar').classList.remove('on');syncLabel();renderAll();
+ cur=k;syncLabel();renderAll();
  if(more){editing=null;catTouched=false;$('#aAmt').value='';$('#aDesc').value='';$('#aRefund').checked=false;$('#aCat').value='Other';$('#aAmt').focus()}else closeAdd()});
 
 $('#tx').addEventListener('change',e=>{if(!e.target.matches('[data-cat]'))return;const f=findT(e.target.closest('tr').dataset.id);if(!f)return;const t=f.t;
@@ -1097,7 +1081,6 @@ $('#sXfer').addEventListener('change',e=>{S.countTransfers=e.target.checked;mark
 addEventListener('scroll',()=>$('.top').classList.toggle('lift',scrollY>4),{passive:true});
 $('#prev').onclick=()=>{cur=shiftKey(cur,-1);renderAll()};$('#next').onclick=()=>{if(cur<thisKey){cur=shiftKey(cur,1);renderAll()}};
 $('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){cur=b.dataset.m;renderAll();go('overview')}});
-$('#clearSample').onclick=()=>{leaveSample();cur=thisKey;syncLabel();renderAll();flush();toast('Sample data cleared — add your first expense')};
 
 /* ---------- budget ---------- */
 function budgetChanged(){setFmt();renderOverview();renderExtras();renderBudget();renderHist();mark('settings')}

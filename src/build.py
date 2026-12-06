@@ -141,8 +141,8 @@ SEC_DLG = '''<dialog id="secDlg" aria-labelledby="secTitle">
 </dialog>
 '''
 R('<div class="toast" id="toast"', SEC_DLG + '<div class="toast" id="toast"')
-R('<div class="sfoot"><span class="sync" id="sync">Sample data</span><p id="foot"></p></div>',
-  '<div class="sfoot"><span class="sync" id="sync">Sample data</span><p id="foot"></p>'
+R('<div class="sfoot"><span class="sync" id="sync">Loading…</span><p id="foot"></p></div>',
+  '<div class="sfoot"><span class="sync" id="sync">Loading…</span><p id="foot"></p>'
   '<div class="sbtns"><button class="btn" type="button" data-lock>Lock</button><button class="btn" type="button" data-security>Security</button></div></div>')
 
 # ---------- hosted copy: features that need Claude are removed ----------
