@@ -5,7 +5,7 @@ Reads ../index.html (the Claude artifact version) and writes ../site/:
   index.html  markup + styles, strict Content-Security-Policy, lock screen
   app.js      the dashboard script, saving through the encrypted vault
   lock.js     vault, lock screen, auto-lock, backups (copied from hosted/lock.js)
-  fonts/      Roboto, the Material 3 typeface (self-hosted, no Google Fonts requests)
+  fonts/      Inter, used where the system font isn't SF Pro (self-hosted, no Google Fonts requests)
   vendor/     pdf.js 3.11.174 (self-hosted, no CDN requests)
 Usage: python3 hosted/build.py <path to unpacked npm packages>
 """
@@ -32,18 +32,20 @@ if _n != 2:
 
 # ---------- head: no third-party requests, strict CSP ----------
 s = re.sub(r'<link rel="preconnect"[^>]*>\n', '', s)
-s = re.sub(r'<link href="https://fonts\.googleapis\.com[^>]*>\n', '', s)
+s, _n = re.subn(r'<link[^>]*https://fonts\.(?:googleapis|gstatic)\.com[^>]*>\n?', '', s)
+if _n != 1 or 'fonts.g' in s:
+    sys.exit(f'build: expected 1 Google Fonts stylesheet link, found {_n}')
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
        "font-src 'self'; connect-src 'self'; worker-src 'self' blob:; form-action 'none'; base-uri 'none'; "
        "object-src 'none'; manifest-src 'self'")
-ROBOTO_W = (400, 500, 700)
-SUBSETS = {  # unicode ranges from @fontsource/roboto 5.3.0; latin-ext carries the rupee sign
-    'latin': 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
-    'latin-ext': 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF',
+INTER_W = (400, 500, 600, 700)
+SUBSETS = {  # unicode ranges from @fontsource/inter 5.1.0; latin-ext carries the rupee sign
+    'latin': 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
+    'latin-ext': 'U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF',
 }
 FONTS = '\n'.join(
-    f"@font-face{{font-family:Roboto;font-style:normal;font-weight:{w};font-display:swap;src:url(fonts/roboto-{sub}-{w}-normal.woff2) format('woff2');unicode-range:{rng}}}"
-    for sub, rng in SUBSETS.items() for w in ROBOTO_W)
+    f"@font-face{{font-family:Inter;font-style:normal;font-weight:{w};font-display:swap;src:url(fonts/inter-{sub}-{w}-normal.woff2) format('woff2');unicode-range:{rng}}}"
+    for sub, rng in SUBSETS.items() for w in INTER_W)
 R('<meta name="viewport" content="width=device-width, initial-scale=1">',
   '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
   f'<meta http-equiv="Content-Security-Policy" content="{CSP}">\n'
@@ -54,21 +56,21 @@ R('<style>\n', '<style>\n' + FONTS + '\n')
 
 # ---------- lock screen + security styles ----------
 R('</style>\n</head>', '''body.locked .app,body.locked .fab,body.locked .skip{display:none!important}
-.lock{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:var(--md-surface-container-low)}
-.lkc{width:min(440px,100%);background:var(--md-surface-container-high);border-radius:28px;padding:24px;display:grid;gap:16px}
-.lkc h1{font-size:24px;line-height:32px;font-weight:400;margin:0}
-.lkc p{margin:0;color:var(--mut);font-size:14px;line-height:20px}
+.lock{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:var(--bg)}
+.lkc{width:min(420px,100%);background:var(--card);border-radius:24px;padding:28px 24px;display:grid;gap:14px;box-shadow:0 8px 40px rgba(0,0,0,.08)}
+.lkc h1{font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.02em;margin:0}
+.lkc p{margin:0;color:var(--label2);font-size:15px;line-height:20px}
 .pw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .lkmsg{min-height:1.4em;font-size:14px;margin:0;color:var(--ink)}
 .lkmsg.err{color:var(--red)}
 .lkmeter{height:6px;background:var(--soft);border-radius:3px;overflow:hidden}
 .lkmeter i{display:block;height:100%;width:0;transition:width .2s}
 .lkrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:14px}
-.linkbtn{background:none;border:0;color:var(--md-primary);font:inherit;font-size:14px;font-weight:500;cursor:pointer;padding:8px 12px;min-height:40px;border-radius:20px}
-.linkbtn:hover{background:color-mix(in srgb,var(--md-primary) 8%,transparent)}
-.lkbox{background:var(--md-error-container);color:var(--md-on-error-container);border-radius:12px;padding:16px;display:grid;gap:8px;font-size:14px}
-.shield{width:48px;height:48px;border-radius:16px;background:var(--md-secondary-container);display:grid;place-items:center;color:var(--md-on-secondary-container)}
-.shield .ic{width:24px;height:24px}
+.linkbtn{background:none;border:0;color:var(--link);font:inherit;font-size:15px;font-weight:400;cursor:pointer;padding:8px 10px;min-height:40px;border-radius:999px}
+.linkbtn:hover{background:var(--fill)}
+.lkbox{background:var(--redS);color:var(--label);border-radius:14px;padding:16px;display:grid;gap:8px;font-size:15px}
+.shield{width:52px;height:52px;border-radius:12px;background:linear-gradient(180deg,#4f97ff,#1e6ef4);display:grid;place-items:center;color:#fff}
+.shield .ic{width:28px;height:28px}
 .sbtns{display:flex;gap:6px;margin-top:10px}
 .sbtns .btn{flex:1;min-height:38px;font-size:13px;padding:0 8px}
 .secsec{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
@@ -198,9 +200,9 @@ lock = (ROOT / 'hosted' / 'lock.js').read_text()
 (OUT / '.nojekyll').write_text('')
 if VEND:
     for sub in SUBSETS:
-        for w in ROBOTO_W:
-            shutil.copy(VEND / f'fontsource-roboto-5.3.0/package/files/roboto-{sub}-{w}-normal.woff2', OUT / 'fonts')
-    shutil.copy(VEND / 'fontsource-roboto-5.3.0/package/LICENSE', OUT / 'fonts' / 'ROBOTO-LICENSE.txt')
+        for w in INTER_W:
+            shutil.copy(VEND / f'fontsource-inter-5.1.0/package/files/inter-{sub}-{w}-normal.woff2', OUT / 'fonts')
+    shutil.copy(VEND / 'fontsource-inter-5.1.0/package/LICENSE', OUT / 'fonts' / 'INTER-LICENSE.txt')
     # icons are Material Symbols (Apache 2.0), inlined as SVG in index.html
     shutil.copy(VEND / 'material-symbols/LICENSE', OUT / 'vendor' / 'MATERIAL-SYMBOLS-LICENSE.txt')
     p = VEND / 'pdfjs-dist-3.11.174/package'

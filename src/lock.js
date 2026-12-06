@@ -154,7 +154,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     $('#lkUnlock').addEventListener('submit', doUnlock);
     $('#lkSetup').addEventListener('submit', doSetup);
-    $('#lkNew').addEventListener('input', () => { const p = $('#lkNew').value, s = p.length < MIN_LEN ? 0 : strength(p); $('#lkStr').textContent = p ? 'Strength: ' + SL[s] : ''; $('#lkBar').style.width = (p ? (s + 1) * 20 : 0) + '%'; $('#lkBar').style.background = s < 2 ? 'var(--red)' : s < 3 ? '#e69a1e' : 'var(--grn)'; });
+    $('#lkNew').addEventListener('input', () => { const p = $('#lkNew').value, s = p.length < MIN_LEN ? 0 : strength(p); $('#lkStr').textContent = p ? 'Strength: ' + SL[s] : ''; $('#lkBar').style.width = (p ? (s + 1) * 20 : 0) + '%'; $('#lkBar').style.background = s < 2 ? 'var(--redF)' : s < 3 ? 'var(--ambF)' : 'var(--grnF)'; });
     document.querySelectorAll('[data-show-pass]').forEach(b => b.addEventListener('click', () => { const i = document.getElementById(b.dataset.showPass); const on = i.type === 'password'; i.type = on ? 'text' : 'password'; b.textContent = on ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', String(on)); }));
     $('#lkRestoreBtn').addEventListener('click', () => $('#lkRestore').click());
     $('#lkRestoreBtn2').addEventListener('click', () => $('#lkRestore').click());
