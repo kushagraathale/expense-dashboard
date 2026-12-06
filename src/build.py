@@ -25,6 +25,11 @@ def R(old, new, count=1):
         sys.exit(f'build: expected {count} match(es), found {n}: {old[:90]!r}')
     s = s.replace(old, new)
 
+# ---------- Gmail sync needs Claude's connectors: leave it out ----------
+s, _n = re.subn(r'<!--gm-->.*?<!--/gm-->\n?', '', s, flags=re.S)
+if _n != 2:
+    sys.exit(f'build: expected 2 Gmail blocks, found {_n}')
+
 # ---------- head: no third-party requests, strict CSP ----------
 s = re.sub(r'<link rel="preconnect"[^>]*>\n', '', s)
 s = re.sub(r'<link href="https://fonts\.googleapis\.com[^>]*>\n', '', s)
