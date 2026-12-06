@@ -167,10 +167,8 @@ td select{min-height:36px;padding:4px 8px;font-size:14px;width:auto;max-width:11
 .gmst i{width:8px;height:8px;border-radius:50%;background:#9aa0ad}
 .gmst.on{color:var(--grn);background:var(--grnS)}.gmst.on i{background:var(--grn)}
 .gmst.warn{color:var(--amb);background:var(--ambS)}.gmst.warn i{background:var(--amb)}
-.gmck{display:flex;gap:10px;align-items:flex-start;font-weight:500}.gmck input{width:20px;min-height:20px;margin-top:2px;flex:none}
-.gml{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;color:var(--ink)}
-.gmlist{list-style:none;margin:0;padding:0}.gmlist li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}.gmlist li:first-child{border-top:0}
-.gmlist small,.gmwhy{color:var(--mut);font-size:13px;display:block}
+.gmbar{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;margin:-4px 0 12px}.gmm{font-size:14px;color:var(--mut);flex:1 1 14em}.gmm.err{color:var(--red)}
+.fxn{display:block;color:var(--mut);font-size:13px}
 .etag{font-size:12px;font-weight:600;color:var(--pri);background:var(--tint);border-radius:6px;padding:1px 6px;margin-left:6px;white-space:nowrap}
 .pv{margin-top:16px;display:none}
 .pv.on{display:block}
@@ -316,7 +314,7 @@ body.locked .app,body.locked .fab,body.locked .skip{display:none!important}
   <a href="#overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Overview</span></a>
   <a href="#transactions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span>Transactions</span><em class="cnt" id="navCnt"></em></a>
   <a href="#import"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span>Upload statement</span></a>
-    <p class="sgrp">Plan</p>
+  <p class="sgrp">Plan</p>
   <a href="#goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg><span>Goals</span><em class="cnt" id="goalCnt"></em></a>
   <a href="#budget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Budget &amp; limits</span></a>
   <a href="#buy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2L5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg><span>Should I buy it?</span></a>
@@ -376,7 +374,7 @@ body.locked .app,body.locked .fab,body.locked .skip{display:none!important}
    <label style="flex:0 1 16em">Category<select id="qCat"><option value="">All categories</option></select></label>
    <button class="btn p" type="button" data-open-add>+ Add expense</button>
   </div>
-  <div class="card" style="padding:6px 12px 12px">
+    <div class="card" style="padding:6px 12px 12px">
    <div class="scroll"><table class="stack" id="tx"><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Paid with</th><th class="num">Amount</th><th><span class="sr">Actions</span></th></tr></thead><tbody></tbody></table></div>
    <div class="foot"><span id="txCount"></span><b id="txSum"></b></div>
   </div>
@@ -440,7 +438,6 @@ body.locked .app,body.locked .fab,body.locked .skip{display:none!important}
  </div>
 </section>
 
-
 <section class="view" id="budget">
  <div class="wrap">
   <div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22em),1fr));gap:16px 28px;align-items:start">
@@ -454,7 +451,7 @@ body.locked .app,body.locked .fab,body.locked .skip{display:none!important}
      <label>Monthly spending limit<input type="number" id="sCap" min="0" step="100" placeholder="Auto"></label>
     </div>
     <p class="hint">Leave the spending limit empty and it becomes income minus your savings goal.</p>
-   </div>
+       </div>
    <div>
     <span style="font-size:13px;font-weight:600;color:#3b404b">How your income splits</span>
     <div class="split" id="split"></div>
@@ -499,7 +496,7 @@ body.locked .app,body.locked .fab,body.locked .skip{display:none!important}
   <datalist id="descList"></datalist>
   <div class="row two">
    <label>Category<select id="aCat"></select></label>
-   <label>Paid with<select id="aMeth"><option>Credit card</option><option>UPI</option><option>Debit card</option><option>Cash</option><option>Bank transfer</option></select></label>
+   <label>Paid with<select id="aMeth"><option>Credit card</option><option>UPI</option><option>Debit card</option><option>Cash</option><option>Bank transfer</option><option>Net banking</option><option>FASTag</option><option>Bank account</option></select></label>
   </div>
   <p class="hint" id="aHint">The category is picked from the description; change it if it's wrong.</p>
   <label class="chk"><input type="checkbox" id="aRefund">This is a refund or cashback (reduces spending)</label>

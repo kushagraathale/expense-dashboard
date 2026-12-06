@@ -160,10 +160,8 @@ td select{min-height:36px;padding:4px 8px;font-size:14px;width:auto;max-width:11
 .gmst i{width:8px;height:8px;border-radius:50%;background:#9aa0ad}
 .gmst.on{color:var(--grn);background:var(--grnS)}.gmst.on i{background:var(--grn)}
 .gmst.warn{color:var(--amb);background:var(--ambS)}.gmst.warn i{background:var(--amb)}
-.gmck{display:flex;gap:10px;align-items:flex-start;font-weight:500}.gmck input{width:20px;min-height:20px;margin-top:2px;flex:none}
-.gml{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;color:var(--ink)}
-.gmlist{list-style:none;margin:0;padding:0}.gmlist li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}.gmlist li:first-child{border-top:0}
-.gmlist small,.gmwhy{color:var(--mut);font-size:13px;display:block}
+.gmbar{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;margin:-4px 0 12px}.gmm{font-size:14px;color:var(--mut);flex:1 1 14em}.gmm.err{color:var(--red)}
+.fxn{display:block;color:var(--mut);font-size:13px}
 .etag{font-size:12px;font-weight:600;color:var(--pri);background:var(--tint);border-radius:6px;padding:1px 6px;margin-left:6px;white-space:nowrap}
 .pv{margin-top:16px;display:none}
 .pv.on{display:block}
@@ -260,7 +258,6 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;grid-templ
   <a href="#overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Overview</span></a>
   <a href="#transactions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span>Transactions</span><em class="cnt" id="navCnt"></em></a>
   <a href="#import"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span>Upload statement</span></a>
-  <!--gm--><a href="#gmail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg><span>Live from Gmail</span><em class="cnt" id="gmCnt"></em></a><!--/gm-->
   <p class="sgrp">Plan</p>
   <a href="#goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg><span>Goals</span><em class="cnt" id="goalCnt"></em></a>
   <a href="#budget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Budget &amp; limits</span></a>
@@ -321,6 +318,7 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;grid-templ
    <label style="flex:0 1 16em">Category<select id="qCat"><option value="">All categories</option></select></label>
    <button class="btn p" type="button" data-open-add>+ Add expense</button>
   </div>
+  <!--gm--><div class="gmbar" id="gmBar"><span class="gmst" id="gmSt"><i></i><span id="gmStT">Gmail</span></span><span class="gmm" id="gmMsg" aria-live="polite"></span><button class="btn s" id="gmGo" type="button">Sync Gmail now</button></div><!--/gm-->
   <div class="card" style="padding:6px 12px 12px">
    <div class="scroll"><table class="stack" id="tx"><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Paid with</th><th class="num">Amount</th><th><span class="sr">Actions</span></th></tr></thead><tbody></tbody></table></div>
    <div class="foot"><span id="txCount"></span><b id="txSum"></b></div>
@@ -385,39 +383,6 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;grid-templ
  </div>
 </section>
 
-<!--gm--><section class="view" id="gmail">
- <div class="wrap">
-  <div class="g2 top-al">
-   <div class="card f">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3>Bank alerts become expenses</h3><span class="gmst" id="gmSt"><i></i><span id="gmStT">Off</span></span></div>
-    <p class="hint">Card spends, standing instructions and FASTag tolls are added on their own. Bank transfers and anything unclear wait for you under <b>Needs your review</b>.</p>
-    <label>Read alerts from<input type="date" id="gmSince"></label>
-    <label class="gmck"><input type="checkbox" id="gmAuto" checked><span>Check for new alerts every 5 minutes while this page is open</span></label>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn p" id="gmGo" type="button">Connect Gmail</button><button class="btn" id="gmOff" type="button" hidden>Stop syncing</button></div>
-    <p class="msg" id="gmMsg" aria-live="polite"></p>
-   </div>
-   <div class="card f">
-    <h3>What it reads</h3>
-    <ul class="gml">
-     <li>Only emails that match bank alert searches (ICICI, SBI, HDFC, Axis, Kotak and others, or subjects like "Transaction alert").</li>
-     <li>Gmail is read through your own Claude connector, with your permission. Nothing is sent anywhere else.</li>
-     <li>Only the date, amount, merchant and payment method are saved with your expenses. Email text is not kept.</li>
-     <li>Card bill payments and money coming in are skipped, so nothing is counted twice.</li>
-    </ul>
-   </div>
-  </div>
-  <div class="card" id="gmRevC" style="margin-top:16px" hidden>
-   <div class="ch"><h3>Needs your review</h3><button class="btn s" id="gmRevAll" type="button">Dismiss all</button></div>
-   <p class="hint">These are money going out that may not be spending, such as transfers between your own accounts. Add the ones that count.</p>
-   <div class="scroll" style="margin-top:10px"><table id="gmRev"><thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="num">Amount</th><th><span class="sr">Actions</span></th></tr></thead><tbody></tbody></table></div>
-  </div>
-  <div class="card" style="margin-top:16px">
-   <div class="ch"><h3>Recently added from Gmail</h3></div>
-   <ul class="gmlist" id="gmRecent"></ul>
-  </div>
- </div>
-</section><!--/gm-->
-
 <section class="view" id="budget">
  <div class="wrap">
   <div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22em),1fr));gap:16px 28px;align-items:start">
@@ -431,6 +396,7 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;grid-templ
      <label>Monthly spending limit<input type="number" id="sCap" min="0" step="100" placeholder="Auto"></label>
     </div>
     <p class="hint">Leave the spending limit empty and it becomes income minus your savings goal.</p>
+    <!--gm--><label id="fxL">US dollar rate<input type="number" id="sFx" min="0" step="0.01" inputmode="decimal"></label><p class="hint" id="fxH"></p><!--/gm-->
    </div>
    <div>
     <span style="font-size:13px;font-weight:600;color:#3b404b">How your income splits</span>
@@ -476,7 +442,7 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;grid-templ
   <datalist id="descList"></datalist>
   <div class="row two">
    <label>Category<select id="aCat"></select></label>
-   <label>Paid with<select id="aMeth"><option>Credit card</option><option>UPI</option><option>Debit card</option><option>Cash</option><option>Bank transfer</option></select></label>
+   <label>Paid with<select id="aMeth"><option>Credit card</option><option>UPI</option><option>Debit card</option><option>Cash</option><option>Bank transfer</option><option>Net banking</option><option>FASTag</option><option>Bank account</option></select></label>
   </div>
   <p class="hint" id="aHint">The category is picked from the description; change it if it's wrong.</p>
   <label class="chk"><input type="checkbox" id="aRefund">This is a refund or cashback (reduces spending)</label>
@@ -520,7 +486,7 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;grid-templ
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CATS=['Rent & housing','Groceries','Food & dining','Transport','Fuel','Shopping','Bills & utilities','Health','Entertainment','Subscriptions','Travel','Education','EMI & loans','Personal care','Gifts & donations','Other'];
+const CATS=['Rent & housing','Groceries','Food & dining','Transport','Fuel','Shopping','Bills & utilities','Health','Entertainment','Subscriptions','Travel','Education','EMI & loans','Personal care','Gifts & donations','Transfers','Other'];
 const FIXED=['Rent & housing','EMI & loans','Bills & utilities','Subscriptions'];
 const RULES=[
  ['Groceries',/instamart|bigbasket|blinkit|zepto|dmart|grofers|grocery|supermarket|reliance fresh|reliance smart|more retail|nature.?s basket|spencer|kirana|jiomart|walmart|costco|whole foods|trader joe|tesco|aldi|lidl|sainsbury/i],
@@ -538,7 +504,7 @@ const RULES=[
  ['EMI & loans',/\bemi\b|loan|bajaj fin|finance charge/i],
  ['Personal care',/salon|spa\b|urban ?company|urbanclap|barber|grooming|cosmetic/i],
  ['Gifts & donations',/gift|donation|charity|ferns|\bigp\b|temple|church/i]];
-const DEF_LIM={'Rent & housing':25000,'Groceries':9000,'Food & dining':7000,'Transport':3500,'Fuel':4000,'Shopping':8000,'Bills & utilities':5000,'Health':3000,'Entertainment':3000,'Subscriptions':1500,'Travel':6000,'Education':2000,'EMI & loans':8000,'Personal care':1500,'Gifts & donations':1500,'Other':2000};
+const DEF_LIM={'Rent & housing':25000,'Groceries':9000,'Food & dining':7000,'Transport':3500,'Fuel':4000,'Shopping':8000,'Bills & utilities':5000,'Health':3000,'Entertainment':3000,'Subscriptions':1500,'Travel':6000,'Education':2000,'EMI & loans':8000,'Personal care':1500,'Gifts & donations':1500,'Transfers':0,'Other':2000};
 const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const pad=n=>String(n).padStart(2,'0');
 const now=new Date();
@@ -613,46 +579,56 @@ async function boot(){
 let SAMPLE=null,DL=null;
 
 /* ---------- Gmail live sync ---------- */
-let MCP=null,gmBusy=false,gmTimer=null,gmErr='';const GMS='Gmail';
-const GQ='-category:promotions -category:social (from:(icici.bank.in OR icicibank.com OR sbi.bank.in OR sbi.co.in OR hdfcbank.net OR hdfcbank.bank.in OR axisbank.com OR axis.bank.in OR kotak.com OR kotak.bank.in OR sc.com OR idfcfirstbank.com OR yesbank.in OR indusind.com OR aubank.in OR rblbank.com OR americanexpress.com) OR subject:("transaction alert" OR debited OR "transaction successful" OR "you have spent"))';
+let MCP=null,gmBusy=false,gmTimer=null,gmErr='';const GMS='Gmail',EVERY=3*36e5;
+const GQ='-category:promotions -category:social (from:(icici.bank.in OR icicibank.com OR sbi.bank.in OR sbi.co.in OR hdfcbank.net OR hdfcbank.bank.in OR axisbank.com OR axis.bank.in OR kotak.com OR kotak.bank.in OR sc.com OR idfcfirstbank.com OR yesbank.in OR indusind.com OR aubank.in OR rblbank.com OR americanexpress.com OR paytm.com OR phonepe.com OR "google pay") OR subject:("transaction alert" OR debited OR "transaction successful" OR "you have spent" OR "payment successful" OR "money sent"))';
 const MO3={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
-const gm=()=>{const g=S.gmail||(S.gmail={});g.on=!!g.on;g.auto=g.auto!==false;g.since=g.since||thisKey+'-01';g.last=g.last||0;g.seen=Array.isArray(g.seen)?g.seen:[];g.review=Array.isArray(g.review)?g.review:[];return g};
+const gm=()=>{const g=S.gmail||(S.gmail={});g.on=true;g.since=g.since||shiftKey(thisKey,-2)+'-01';g.last=g.last||0;g.seen=Array.isArray(g.seen)?g.seen:[];g.review=Array.isArray(g.review)?g.review:[];return g};
+const fxRate=()=>{const v=+S.fxUSD;return v>0?v:S.currency==='INR'&&S.fxUSD==null?93:0};
 const ldate=d=>{const t=new Date(d);return isNaN(t)?todayStr:`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`};
 const amtOf=v=>+String(v).replace(/,/g,'');
 const tidy=v=>{v=String(v).replace(/\s+/g,' ').trim().replace(/[.,;:]+$/,'').slice(0,80);return /[a-z]/.test(v)?v:v.toLowerCase().replace(/(^|[\s(\/-])([a-z])/g,(a,b,c)=>b+c.toUpperCase())};
 const AMT='([\\d,]+(?:\\.\\d+)?)';
+function payType(b,def){if(/\bUPI\b|\bVPA\b|@ok(?:axis|icici|sbi|hdfc)|@ybl|@paytm|@ibl|@axl/i.test(b))return 'UPI';if(/debit card/i.test(b))return 'Debit card';if(/credit card/i.test(b))return 'Credit card';if(/\b(NEFT|IMPS|RTGS)\b|transferred to|trf to/i.test(b))return 'Bank transfer';if(/net ?banking/i.test(b))return 'Net banking';if(/\bATM\b|cash withdrawal/i.test(b))return 'Cash';return def||'Bank account'}
+function convert(x){const c=String(x.cur||S.currency).toUpperCase();delete x.cur;if(c===S.currency)return x;const o=`${c} ${x.amt.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+ const r=c==='USD'?fxRate():0;if(r>0){x.amt=Math.round(x.amt*r*100)/100;x.fx=`${o} at ${r} per dollar`}else x.fx=`${o}, not converted — edit the amount`;return x}
 function parseMail(m){
  const subj=String(m.subject||''),b=String(m.plaintextBody||m.snippet||'').replace(/\|/g,' ').replace(/\s+/g,' ');const ed=ldate(m.date);let r;
- if(/upcoming|cancell?ation|statement for the period|statement is ready|updates to your|activate|offer|reward|e-?statement|bill is due/i.test(subj))return{t:'skip'};
- if(/received payment|payment (has been )?received|bill payment was successful|payment.{0,40}credited to your card/i.test(subj+' '+b.slice(0,500)))return{t:'skip'};
- if(r=b.match(new RegExp('Card (?:XX)?(\\d{4}) has been used for a transaction of ([A-Z]{3}) '+AMT+' on ([A-Za-z]{3})[a-z]* (\\d{1,2}),? (\\d{4}).*?Info:\\s*(.+?)\\.\\s+The Available','i'))){
-  const x={date:mk(+r[6],MO3[r[4].toLowerCase()],+r[5])||ed,desc:tidy(r[7]),amt:amtOf(r[3]),meth:'Credit card'};
-  return r[2].toUpperCase()===S.currency?{t:'add',x}:{t:'review',x,why:`Charged in ${r[2].toUpperCase()}. Check the amount in ${S.currency} before adding`}}
- if(r=b.match(new RegExp('payment of (?:[A-Z]{3}|Rs\\.?) ?'+AMT+' towards (.+?), with Standing Instruction.*? on (\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})','i'))){
-  const desc=tidy(r[2]);const c=guess(desc);return{t:'add',x:{date:mk(+r[5],+r[4],+r[3])||ed,desc,amt:amtOf(r[1]),meth:'Credit card',cat:c==='Other'?'Subscriptions':c}}}
- if(r=b.match(new RegExp('FASTag.*?debited with (?:INR |Rs\\.? ?)?'+AMT+' on (\\d{1,2})-(\\d{1,2})-(\\d{4}).*? for [A-Za-z ]*?\\bat (.+?)\\. The available','i'))){
-  return{t:'add',x:{date:mk(+r[4],+r[3],+r[2])||ed,desc:'Toll · '+tidy(r[5].replace(/\s*toll plaza$/i,'')),amt:amtOf(r[1]),meth:'FASTag',cat:'Transport'}}}
+ if(/upcoming|cancell?ation|statement for the period|statement is ready|updates to your|activate|offer|reward|e-?statement|bill is due|otp\b/i.test(subj))return null;
+ if(/received payment|payment (has been )?received|bill payment was successful|payment.{0,40}credited to your card/i.test(subj+' '+b.slice(0,500)))return null;
+ if(r=b.match(new RegExp('Card (?:XX)?(\\d{4}) has been used for a transaction of ([A-Z]{3}) '+AMT+' on ([A-Za-z]{3})[a-z]* (\\d{1,2}),? (\\d{4}).*?Info:\\s*(.+?)\\.\\s+The Available','i')))
+  return convert({date:mk(+r[6],MO3[r[4].toLowerCase()],+r[5])||ed,desc:tidy(r[7]),amt:amtOf(r[3]),cur:r[2],meth:/debit card/i.test(b)?'Debit card':'Credit card'});
+ if(r=b.match(new RegExp('payment of ([A-Z]{3}|Rs\\.?) ?'+AMT+' towards (.+?), with Standing Instruction.*? on (\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})','i'))){
+  const desc=tidy(r[3]);const c=guess(desc);return convert({date:mk(+r[6],+r[5],+r[4])||ed,desc,amt:amtOf(r[2]),cur:/^rs/i.test(r[1])?'INR':r[1],meth:/debit card/i.test(b)?'Debit card':'Credit card',cat:c==='Other'?'Subscriptions':c})}
+ if(r=b.match(new RegExp('FASTag.*?debited with (?:INR |Rs\\.? ?)?'+AMT+' on (\\d{1,2})-(\\d{1,2})-(\\d{4}).*? for [A-Za-z ]*?\\bat (.+?)\\. The available','i')))
+  return{date:mk(+r[4],+r[3],+r[2])||ed,desc:'Toll · '+tidy(r[5].replace(/\s*toll plaza$/i,'')),amt:amtOf(r[1]),meth:'FASTag',cat:'Transport'};
  if(r=b.match(new RegExp('A\\/C X*(\\d+) Debited (?:INR|Rs\\.?) ?'+AMT+' on (\\d{1,2})\\/(\\d{1,2})\\/(\\d{2,4})\\s*-?\\s*(.+?)\\.\\s*Avl Bal','i'))){
-  const y=r[5].length===2?2000+ +r[5]:+r[5];return{t:'review',x:{date:mk(y,+r[4],+r[3])||ed,desc:tidy(r[6]),amt:amtOf(r[2]),meth:'Bank transfer'},why:'Bank debit. Add it if it was spending, not a transfer to yourself'}}
- if(/credited|refund|reversal|cashback|received/i.test(b.slice(0,300)))return{t:'skip'};
- const g=b.match(new RegExp('(?:INR|Rs\\.?|₹)\\s?'+AMT,'i'));
- if(g&&/debited|spent|has been used|paid to|purchase of|transaction of/i.test(b)){
-  const w=b.match(/\b(?:at|to|towards|Info:)\s+([A-Za-z0-9][\w .&'*@-]{2,40}?)(?=\s+on\b|\.\s|,|\s+for\b)/);
-  return{t:'review',x:{date:ed,desc:tidy(w?w[1]:subj||'Bank alert'),amt:amtOf(g[1]),meth:''},why:'Read from an unfamiliar alert format. Check it before adding'}}
- return{t:'skip'}}
+  const y=r[5].length===2?2000+ +r[5]:+r[5];const desc=tidy(r[6]);const c=guess(desc);
+  return{date:mk(y,+r[4],+r[3])||ed,desc,amt:amtOf(r[2]),meth:payType(b,'Bank transfer'),cat:c==='Other'&&/transfer|trf/i.test(desc)?'Transfers':c}}
+ if(/\bcredited\b|refund|reversal|cashback|received from/i.test(b.slice(0,300))&&!/debited/i.test(b.slice(0,300)))return null;
+ const g=b.match(/\b(INR|Rs\.?|₹|USD|US\$|\$)\s?([\d,]+(?:\.\d{1,2})?)/i);
+ if(g&&/debited|spent|has been used|paid to|payment of|purchase of|transaction of|money sent|sent to/i.test(b)){
+  const w=b.match(/\b(?:at|to|towards|Info:|VPA)\s+([A-Za-z0-9][\w .&'*@-]{2,40}?)(?=\s+on\b|\.\s|,|\s+for\b|\s+Ref|\s+UPI)/);
+  const cur=/usd|\$/i.test(g[1])?'USD':S.currency;let nm=w?w[1].replace(/^VPA\s+/i,''):'';const vh=(nm.match(/([\w.-]+)@[\w.-]+/)||[])[1];nm=nm.replace(/\S+@\S+\s*/g,'').trim()||vh||'';const desc=tidy(nm||subj||'Bank payment');const c=guess(desc);
+  return convert({date:ed,desc,amt:amtOf(g[2]),cur,meth:payType(b),cat:c==='Other'&&/transfer|trf|sent to/i.test(b)?'Transfers':c})}
+ return null}
 function gmSet(t,err){gmErr=err?t:'';const e=$('#gmMsg');if(e){e.textContent=t;e.classList.toggle('err',!!err)}renderGmStatus()}
 function gmErrText(e){const c=e&&e.code;
- if(c==='server_not_connected')return 'Gmail isn\'t connected to your Claude account. Add it in claude.ai Settings → Connectors, then press Sync now.';
- if(c==='needs_reauth')return 'Your Gmail connection has expired. Reconnect Gmail in claude.ai Settings → Connectors, then press Sync now.';
- if(c==='selection_required')return 'You have more than one Gmail connector. Choose one when Claude asks, then press Sync now.';
- if(c==='not_in_manifest'||c==='approval_required'||c==='consent_required'||c==='not_granted')return 'Gmail access wasn\'t allowed for this page. Press Sync now and allow it when Claude asks.';
+ if(c==='server_not_connected')return 'Gmail isn\'t connected to your Claude account. Add it in claude.ai Settings → Connectors, then press Sync Gmail now.';
+ if(c==='needs_reauth')return 'Your Gmail connection has expired. Reconnect Gmail in claude.ai Settings → Connectors.';
+ if(c==='selection_required')return 'You have more than one Gmail connector. Choose one when Claude asks.';
+ if(c==='not_in_manifest'||c==='approval_required'||c==='consent_required'||c==='not_granted')return 'Gmail access wasn\'t allowed. Press Sync Gmail now and allow it when Claude asks.';
  if(c==='blocked_by_policy')return 'Your organisation doesn\'t allow this page to read Gmail.';
  if(c==='capability_disabled'||c==='capability_removed')return 'Gmail sync isn\'t available in this view. Open the dashboard in Claude.';
- if(c==='server_unavailable'||c==='rate_limited'||(e&&e.retryable))return 'Gmail didn\'t answer. It will try again at the next check.';
+ if(c==='server_unavailable'||c==='rate_limited'||(e&&e.retryable))return 'Gmail didn\'t answer. Trying again in a few minutes.';
  if(c==='tool_error')return 'Gmail reported a problem: '+String(e.message||'').slice(0,160);
- return 'Couldn\'t check Gmail right now. Try Sync now again in a minute.'}
-async function gmSync(){if(!MCP||gmBusy)return;const g=gm();if(!g.on)return;gmBusy=true;renderGmStatus();gmSet('Checking Gmail for new alerts…');
- const fails=[];const added=[],rev=[];let skipped=0;
+ return 'Couldn\'t check Gmail. Press Sync Gmail now to try again.'}
+function addTx(list){if(!list.length)return;leaveSample();const ks=new Set();for(const x of list){const k=x.date.slice(0,7);tx(k).push({id:uid(),date:x.date,desc:x.desc,cat:x.cat&&CATS.includes(x.cat)?x.cat:guess(x.desc),amt:Math.round(x.amt*100)/100,meth:x.meth||'',src:'gmail',...(x.fx?{fx:x.fx}:{})});ks.add(k)}ks.forEach(mark)}
+async function aiCatMail(list){const o=list.filter(t=>t.cat==='Other');if(!SAMPLE||!o.length)return 0;
+ try{const r=await SAMPLE.json(`Assign each payment to one category from this list: ${CATS.join(', ')}.\nThese come from bank alert emails; a payment to a person's name is usually Transfers.\nReply with only a JSON object mapping the id to the category, e.g. {"0":"Groceries"}.\n\n${o.map((t,i)=>i+': '+t.desc+' ('+t.meth+')').join('\n')}`,{modelTier:'quick'});
+  let n=0;o.forEach((t,i)=>{const c=r&&r[i];if(CATS.includes(c)&&c!=='Other'){t.cat=c;n++;const k=mkey(t.desc);if(k)S.rules[k]=c}});return n}catch(e){return 0}}
+let gmRetry=0;
+async function gmSync(){if(!MCP||gmBusy)return;const g=gm();gmBusy=true;renderGmStatus();gmSet('Checking Gmail for new payments…');
+ const fails=[];const found=[];let skipped=0;
  try{const seen=new Set(g.seen);const have=new Set();if(!sample)for(const k in M)for(const t of M[k])have.add(t.date+'|'+Math.round(Math.abs(t.amt)*100)+'|'+mkey(t.desc));
   const s0=new Date(g.since+'T00:00');const f=g.last?new Date(Math.max(s0.getTime(),g.last-3*864e5)):s0;
   const q=`after:${f.getFullYear()}/${pad(f.getMonth()+1)}/${pad(f.getDate())} ${GQ}`;
@@ -662,50 +638,32 @@ async function gmSync(){if(!MCP||gmBusy)return;const g=gm();if(!g.on)return;gmBu
    tok=r.nextPageToken||'';pages++}while(tok&&pages<8);
   const work=async id=>{let th;try{th=(await MCP.callTool(GMS,'get_thread',{threadId:id},{cache:false})).payload||{}}catch(e){fails.push(e);return}
    for(const m of th.messages||[]){if(!m||!m.id||seen.has(m.id))continue;seen.add(m.id);g.seen.push(m.id);
-    if(ldate(m.date)<g.since)continue;const p=parseMail(m);if(p.t==='skip'){skipped++;continue}
-    const x=p.x;x.amt=Math.round(x.amt*100)/100;if(!x.date||!(x.amt>0)||x.date<g.since){skipped++;continue}
+    if(ldate(m.date)<g.since)continue;const x=parseMail(m);if(!x||!x.date||!(x.amt>0)||x.date<g.since){skipped++;continue}
     const key=x.date+'|'+Math.round(x.amt*100)+'|'+mkey(x.desc);if(have.has(key)){skipped++;continue}have.add(key);
-    const it={date:x.date,desc:x.desc,amt:x.amt,meth:x.meth||'',cat:x.cat&&CATS.includes(x.cat)?x.cat:guess(x.desc)};
-    if(p.t==='add')added.push(it);else rev.push({...it,id:uid(),why:p.why,link:typeof m.viewUrl==='string'&&m.viewUrl.startsWith('https://')?m.viewUrl:''})}};
+    found.push({...x,cat:x.cat&&CATS.includes(x.cat)?x.cat:guess(x.desc)})}};
   const qq=[...ids];await Promise.all(Array.from({length:Math.min(4,qq.length)},async()=>{while(qq.length)await work(qq.shift())}));
   if(fails.length&&fails.length===ids.length)throw fails[0];
-  if(added.length){leaveSample();const ks=new Set();for(const x of added){const k=x.date.slice(0,7);tx(k).push({id:uid(),...x,src:'gmail'});ks.add(k)}ks.forEach(mark)}
-  g.review=g.review.concat(rev).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,200);
-  if(g.seen.length>4000)g.seen=g.seen.slice(-4000);g.last=Date.now();mark('settings');renderAll();
-  const parts=[added.length?`${added.length} new transaction${added.length>1?'s':''} added`:'No new transactions',rev.length?`${rev.length} to review`:''].filter(Boolean);
-  gmSet(parts.join(' · ')+(fails.length?` · ${fails.length} email thread${fails.length>1?'s':''} couldn't be read, will retry`:'')+'.',false);
-  if(added.length)toast(`${added.length} new transaction${added.length>1?'s':''} from Gmail`,'View',()=>go('transactions'));else if(rev.length&&view!=='gmail')toast(`${rev.length} bank alert${rev.length>1?'s':''} to review`,'Review',()=>go('gmail'))}
- catch(e){gmSet(gmErrText(e),true)}
+  const ai=await aiCatMail(found);addTx(found);
+  if(g.seen.length>4000)g.seen=g.seen.slice(-4000);g.last=Date.now();gmRetry=0;mark('settings');renderAll();
+  gmSet((found.length?`${found.length} new payment${found.length>1?'s':''} added${ai?`, ${ai} categorised by Claude`:''}`:'No new payments')+(fails.length?` · ${fails.length} email${fails.length>1?'s':''} couldn't be read, will retry`:'')+'.');
+  if(found.length)toast(`${found.length} new payment${found.length>1?'s':''} from Gmail`,view==='transactions'?'':'View',()=>{const k=found.map(x=>x.date.slice(0,7)).sort().pop();cur=k;go('transactions');renderAll()})}
+ catch(e){gmSet(gmErrText(e),true);if(e&&e.retryable&&gmRetry<1){gmRetry++;setTimeout(gmSync,Math.max(+e.retryAfterMs||0,6e4+Math.random()*6e4))}}
  gmBusy=false;renderGmStatus()}
-function gmStart(){if(!$('#gmail'))return;renderGm();clearInterval(gmTimer);
- gmTimer=setInterval(()=>{const g=gm();if(g.on&&g.auto&&!document.hidden&&Date.now()-g.last>4.5*6e4)gmSync()},6e4);
- if(gm().on)gmSync()}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&MCP&&S.gmail&&S.gmail.on&&S.gmail.auto!==false&&Date.now()-(S.gmail.last||0)>5*6e4)gmSync()});
-const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} h ago`:new Date(t).toLocaleDateString()};
-function renderGmStatus(){if(!$('#gmail'))return;const g=gm();const st=$('#gmSt');let t,c='';
- if(!MCP){t='Needs Claude'}else if(!g.on)t='Off';else if(gmBusy)t='Checking…';else if(gmErr){t='Needs attention';c='warn'}else{t=g.last?'Live · checked '+ago(g.last):'Live';c='on'}
- st.className='gmst '+c;$('#gmStT').textContent=t;
- $('#gmGo').textContent=g.on?(gmBusy?'Checking…':'Sync now'):'Connect Gmail';$('#gmGo').disabled=!MCP||gmBusy;$('#gmOff').hidden=!g.on}
-function renderGm(){if(!$('#gmail'))return;const g=gm();
- if(document.activeElement!==$('#gmSince'))$('#gmSince').value=g.since;$('#gmSince').max=todayStr;$('#gmAuto').checked=g.auto;
- $('#gmCnt').textContent=g.review.length||'';renderGmStatus();
- if(!MCP&&!gmErr&&!$('#gmMsg').textContent)$('#gmMsg').textContent='Gmail sync works when this dashboard is open in Claude with your Gmail connector.';
- const opts=c=>CATS.map(x=>`<option${x===c?' selected':''}>${esc(x)}</option>`).join('');
- $('#gmRevC').hidden=!g.review.length;
- $('#gmRev tbody').innerHTML=g.review.map(x=>`<tr data-gid="${esc(x.id)}"><td class="dt">${esc(+x.date.slice(8)+' '+MON[+x.date.slice(5,7)-1].slice(0,3))}</td><td>${esc(x.desc)}<span class="gmwhy">${esc(x.why||'')}${x.link?` · <a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Open email</a>`:''}</span></td><td><select data-gc aria-label="Category for ${esc(x.desc)}">${opts(x.cat)}</select></td><td class="num"><input type="number" data-ga min="0" step="0.01" value="${esc(x.amt)}" aria-label="Amount for ${esc(x.desc)}" style="width:8.5em;text-align:right"></td><td><div class="x" style="display:flex;gap:6px;justify-content:flex-end"><button class="btn s p" data-gadd type="button">Add</button><button class="btn s" data-gdis type="button" aria-label="Dismiss ${esc(x.desc)}">Dismiss</button></div></td></tr>`).join('');
- const rec=[];for(const k in M)for(const t of M[k])if(t.src==='gmail')rec.push(t);rec.sort((a,b)=>b.date.localeCompare(a.date));
- $('#gmRecent').innerHTML=rec.length?rec.slice(0,10).map(t=>`<li><span>${esc(t.desc)}<small>${esc(+t.date.slice(8)+' '+MON[+t.date.slice(5,7)-1].slice(0,3))} · ${esc(t.cat)}${t.meth?' · '+esc(t.meth):''}</small></span><b class="num">${esc(fmt(t.amt))}</b></li>`).join(''):`<li><span class="hint">${g.on?'Nothing yet. New card, subscription and toll alerts will show up here.':'Connect Gmail to start adding transactions from your bank alerts.'}</span></li>`}
-if($('#gmail')){
- $('#gmGo').onclick=()=>{const g=gm();if(!g.on){g.on=true;mark('settings')}gmSync()};
- $('#gmOff').onclick=()=>{const g=gm();g.on=false;gmErr='';mark('settings');gmSet('Gmail sync is off. Transactions already added stay in your data.');renderGm()};
- $('#gmSince').onchange=e=>{const v=e.target.value;if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return;const g=gm();g.since=v>todayStr?todayStr:v;g.last=0;mark('settings');if(g.on)gmSync()};
- $('#gmAuto').onchange=e=>{gm().auto=e.target.checked;mark('settings');renderGmStatus()};
- $('#gmRev').addEventListener('change',e=>{const tr=e.target.closest('tr[data-gid]');if(!tr)return;const x=gm().review.find(r=>r.id===tr.dataset.gid);if(!x)return;if(e.target.matches('[data-gc]'))x.cat=e.target.value;else if(e.target.matches('[data-ga]')){const v=+e.target.value;if(v>0)x.amt=Math.round(v*100)/100;else{e.target.value=x.amt;return}}else return;mark('settings')});
- $('#gmRev').addEventListener('click',e=>{const tr=e.target.closest('tr[data-gid]');if(!tr)return;const g=gm();const i=g.review.findIndex(r=>r.id===tr.dataset.gid);if(i<0)return;const x=g.review[i];
-  if(e.target.closest('[data-gadd]')){leaveSample();const k=x.date.slice(0,7);tx(k).push({id:uid(),date:x.date,desc:x.desc,cat:x.cat,amt:x.amt,meth:x.meth||'',src:'gmail'});mark(k);g.review.splice(i,1);mark('settings');syncLabel();renderAll();toast(`Added ${x.desc}`)}
-  else if(e.target.closest('[data-gdis]')){g.review.splice(i,1);mark('settings');renderAll()}
-  else return;const n=$('#gmRev [data-gadd]');(n||$('#gmGo')).focus()});
- $('#gmRevAll').onclick=()=>{const g=gm();const n=g.review.length;if(!n)return;const old=g.review;g.review=[];mark('settings');renderAll();toast(`Dismissed ${n}`,'Undo',()=>{g.review=old.concat(g.review);mark('settings');renderAll()});$('#gmGo').focus()}}
+function gmStart(){if(!$('#gmBar'))return;const g=gm();
+ if(g.review.length){const old=g.review;g.review=[];addTx(old.map(x=>{const y={date:x.date,desc:x.desc,amt:x.amt,meth:x.meth||payType(x.desc),cat:x.cat};const c=/Charged in ([A-Z]{3})/.exec(x.why||'');if(c){y.cur=c[1];convert(y)}return y}));mark('settings');renderAll()}
+ renderGm();clearInterval(gmTimer);gmTimer=setInterval(()=>{renderGmStatus();if(!document.hidden&&Date.now()-gm().last>=EVERY)gmSync()},6e4);gmSync()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&MCP&&S.gmail&&Date.now()-(S.gmail.last||0)>=EVERY)gmSync()});
+const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.floor(m/60)} h ${m%60?m%60+' min ':''}ago`:new Date(t).toLocaleDateString()};
+function renderGmStatus(){if(!$('#gmBar'))return;const g=gm();const st=$('#gmSt');let t,c='';
+ if(!MCP)t='Gmail sync needs Claude';else if(gmBusy)t='Syncing Gmail…';else if(gmErr){t='Gmail needs attention';c='warn'}
+ else if(g.last){const nx=Math.max(0,Math.round((g.last+EVERY-Date.now())/6e4));t=`Gmail synced ${ago(g.last)} · next in ${nx>=60?Math.floor(nx/60)+' h '+(nx%60?nx%60+' min':''):nx+' min'}`;c='on'}else t='Gmail';
+ st.className='gmst '+c;$('#gmStT').textContent=t.trim();$('#gmGo').disabled=!MCP||gmBusy}
+function renderGm(){if(!$('#gmBar'))return;renderGmStatus();
+ if(!MCP&&!$('#gmMsg').textContent)$('#gmMsg').textContent='Payments from your bank alert emails appear here automatically when the dashboard is open in Claude.';
+ if($('#sFx')){const inr=S.currency!=='USD';$('#fxL').hidden=!inr;$('#fxH').hidden=!inr;if(document.activeElement!==$('#sFx'))$('#sFx').value=fxRate()||'';$('#fxL').firstChild.textContent=`US dollar rate (${S.currency} per $1)`;$('#fxH').textContent='Card charges in US dollars from Gmail alerts are converted at this rate. Today it is about ₹93 per dollar; your bank may add a fee.'}}
+if($('#gmBar')){
+ $('#gmGo').onclick=()=>{gmRetry=0;gmSync()};
+ $('#sFx').addEventListener('input',e=>{const v=+e.target.value;if(v>=0){S.fxUSD=v;mark('settings')}})}
 
 /* ---------- stats ---------- */
 function stats(k){const t=tx(k);const D=dim(k);const isCur=k===thisKey;const day=isCur?now.getDate():k<thisKey?D:0;
@@ -718,14 +676,14 @@ function stats(k){const t=tx(k);const D=dim(k);const isCur=k===thisKey;const day
 
 /* ---------- render ---------- */
 function renderAll(){renderGm();renderTop();renderOverview();renderExtras();renderGoals();renderTx();renderBudget();renderHist();fillSelects()}
-const VIEWS={overview:['Overview'],transactions:['Transactions','Change a category and future uploads from that merchant follow it'],gmail:['Live from Gmail','Transactions from your bank alert emails, added as they arrive'],import:['Upload statement','CSV, PDF or pasted rows — each transaction is filed under the month it happened'],budget:['Budget & limits','Your income, savings standard and category limits — changes save as you type'],goals:['Goals','Save towards the things that matter — track progress and get advice'],buy:['Should I buy it?',"Checked against this month's spending, your limits and your savings goal"],reports:['History & reports','Every month is stored separately']};
+const VIEWS={overview:['Overview'],transactions:['Transactions','Change a category and future uploads from that merchant follow it'],import:['Upload statement','CSV, PDF or pasted rows — each transaction is filed under the month it happened'],budget:['Budget & limits','Your income, savings standard and category limits — changes save as you type'],goals:['Goals','Save towards the things that matter — track progress and get advice'],buy:['Should I buy it?',"Checked against this month's spending, your limits and your savings goal"],reports:['History & reports','Every month is stored separately']};
 let view='overview';
 function renderTop(){$('#mlabel').textContent=innerWidth<600?MON[+cur.slice(5)-1].slice(0,3)+' '+cur.slice(0,4):mName(cur);$('#next').disabled=cur>=thisKey;const n=tx(cur).length;$('#navCnt').textContent=n||'';
  const s=stats(cur);$('#vSub').textContent=view==='overview'?(s.isCur?`${mName(cur)} · day ${s.day} of ${s.D}`:mName(cur)):view==='transactions'?`${mName(cur)} · ${VIEWS.transactions[1]}`:VIEWS[view][1]}
 function route(){let v=location.hash.slice(1);if(!VIEWS[v]||!document.getElementById(v))v='overview';const changed=v!==view;view=v;
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));
  document.querySelectorAll('.snav a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
- $('#vTitle').textContent=VIEWS[v][0];$('#mnav').hidden=v==='buy'||v==='import'||v==='goals'||v==='gmail';document.title=VIEWS[v][0]+' · Expenses';
+ $('#vTitle').textContent=VIEWS[v][0];$('#mnav').hidden=v==='buy'||v==='import'||v==='goals';document.title=VIEWS[v][0]+' · Expenses';
  renderTop();closeSide(true);if(changed){window.scrollTo(0,0);if(booted)$('#vTitle').focus({preventScroll:true})}if(v==='overview')requestAnimationFrame(drawChart)}
 function go(v){if(location.hash.slice(1)===v)route();else location.hash=v}
 let booted=false;
@@ -795,7 +753,7 @@ function fillSelects(){const o=CATS.map(c=>`<option>${esc(c)}</option>`).join(''
 function renderTx(){const q=$('#q').value.trim().toLowerCase(),qc=$('#qCat').value;
  const rows=tx(cur).filter(t=>(!qc||t.cat===qc)&&(!q||(t.desc+' '+t.cat+' '+(t.meth||'')).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date));
  const opts=c=>CATS.map(x=>`<option${x===c?' selected':''}>${esc(x)}</option>`).join('');
- $('#tx tbody').innerHTML=rows.length?rows.map(t=>`<tr data-id="${esc(t.id)}"><td class="dt">${esc(+t.date.slice(8)+' '+MON[+t.date.slice(5,7)-1].slice(0,3))}</td><td class="ds">${esc(t.desc)}${t.src==='gmail'?'<span class="etag" title="Added from a bank alert email">Email</span>':''}</td><td class="ct"><select class="pill" data-cat aria-label="Category for ${esc(t.desc)}">${opts(t.cat)}</select></td><td class="md" style="color:var(--mut);font-size:14px">${esc(t.meth||'')}</td><td class="num${t.amt<0?' neg':''}">${esc(fmt(t.amt))}</td><td class="xx"><div class="x"><button class="tbtn" data-edit aria-label="Edit ${esc(t.desc)}">Edit</button><button class="tbtn" data-del aria-label="Delete ${esc(t.desc)}" title="Delete">✕</button></div></td></tr>`).join(''):`<tr><td colspan="6" class="empty">${tx(cur).length?'No transactions match your search.':`No transactions in ${esc(mName(cur))} yet. Add one or upload a statement.`}</td></tr>`;
+ $('#tx tbody').innerHTML=rows.length?rows.map(t=>`<tr data-id="${esc(t.id)}"><td class="dt">${esc(+t.date.slice(8)+' '+MON[+t.date.slice(5,7)-1].slice(0,3))}</td><td class="ds">${esc(t.desc)}${t.src==='gmail'?'<span class="etag" title="Added from a bank alert email">Email</span>':''}${t.fx?`<span class="fxn">${esc(t.fx)}</span>`:''}</td><td class="ct"><select class="pill" data-cat aria-label="Category for ${esc(t.desc)}">${opts(t.cat)}</select></td><td class="md" style="color:var(--mut);font-size:14px">${esc(t.meth||'')}</td><td class="num${t.amt<0?' neg':''}">${esc(fmt(t.amt))}</td><td class="xx"><div class="x"><button class="tbtn" data-edit aria-label="Edit ${esc(t.desc)}">Edit</button><button class="tbtn" data-del aria-label="Delete ${esc(t.desc)}" title="Delete">✕</button></div></td></tr>`).join(''):`<tr><td colspan="6" class="empty">${tx(cur).length?'No transactions match your search.':`No transactions in ${esc(mName(cur))} yet. Add one or upload a statement.`}</td></tr>`;
  $('#txCount').textContent=`${rows.length} transaction${rows.length===1?'':'s'}${q||qc?' shown':''}`;$('#txSum').textContent=rows.length?fmt(sum(rows)):''}
 
 function renderBudget(){$('#sCur').value=S.currency;if(document.activeElement!==$('#sInc'))$('#sInc').value=S.income||'';if(document.activeElement!==$('#sPct'))$('#sPct').value=S.savePct;if(document.activeElement!==$('#sCap'))$('#sCap').value=S.cap||'';
