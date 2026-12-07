@@ -220,8 +220,8 @@ function stats(k){const all=tx(k);const t=all.filter(isSpend);const D=dim(k);con
  return{t,all,xfer:sum(all)-spent,D,isCur,day,spent,proj,byCat,prevToDay:sum(prev),cap:capOf(),inc:S.income,target:S.income*S.savePct/100}}
 
 /* ---------- render ---------- */
-function renderAll(){renderGm();renderTop();renderOverview();renderExtras();renderGoals();renderTx();renderBudget();renderHist();fillSelects()}
-const VIEWS={overview:['Overview'],transactions:['Transactions','Change a category and future uploads from that merchant follow it'],import:['Import','CSV, PDF or pasted rows — each transaction is filed under the month it happened'],budget:['Budget','Your income, savings standard and category limits — changes save as you type'],goals:['Goals','Save towards the things that matter and track your progress'],buy:['Should I buy it?',"Checked against this month's spending, your limits and your savings goal"],reports:['History','Every month is stored separately']};
+function renderAll(){renderGm();renderTop();renderOverview();renderExtras();renderGoals();renderTx();renderBudget();renderHist();fillSelects();renderPlan()}
+const VIEWS={overview:['Overview'],transactions:['Transactions','Change a category and future uploads from that merchant follow it'],import:['Import','CSV, PDF or pasted rows — each transaction is filed under the month it happened'],budget:['Budget','Your income, savings standard and category limits — changes save as you type'],goals:['Goals','Save towards the things that matter and track your progress'],buy:['Should I buy it?',"Checked against this month's spending, your limits and your savings goal"],reports:['History','Every month is stored separately'],forecast:['Projections','Where your spending and savings are heading, from your own history'],invest:['Invest','What to do with what you save, checked against current rates and tax rules']};
 let view='overview';
 function renderTop(){$('#mlabel').textContent=innerWidth<600?MON[+cur.slice(5)-1].slice(0,3)+' '+cur.slice(0,4):mName(cur);$('#next').disabled=cur>=thisKey;const n=tx(cur).length;$('#navCnt').textContent=n||'';
  const s=stats(cur);$('#vSub').textContent=view==='overview'?(s.isCur?`${mName(cur)} · day ${s.day} of ${s.D}`:mName(cur)):view==='transactions'?`${rng?rLabel():mName(cur)} · ${VIEWS.transactions[1]}`:VIEWS[view][1]}
@@ -229,9 +229,9 @@ function route(){let v=location.hash.slice(1);if(!VIEWS[v]||!document.getElement
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
  document.querySelectorAll('.snav a,.tabbar a').forEach(a=>{const on=a.getAttribute('href')==='#'+v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');if(a.dataset.ic)a.querySelector('use').setAttribute('href','#i-'+a.dataset.ic+(on?'-fill':''))});
  $('#vTitle').textContent=VIEWS[v][0];navHide();document.title=VIEWS[v][0]+' · Expenses';
- renderTop();closeSide(true);if(changed){window.scrollTo(0,0);if(booted)$('#vTitle').focus({preventScroll:true})}if(v==='overview')requestAnimationFrame(drawChart)}
+ renderTop();closeSide(true);if(changed){window.scrollTo(0,0);if(booted)$('#vTitle').focus({preventScroll:true})}if(v==='overview')requestAnimationFrame(drawChart);if(v==='forecast'||v==='invest')renderPlan()}
 function go(v){if(location.hash.slice(1)===v)route();else location.hash=v}
-function navHide(){$('#mnav').hidden=view==='buy'||view==='import'||view==='goals'||(view==='transactions'&&!!rng)}
+function navHide(){$('#mnav').hidden=view==='buy'||view==='import'||view==='goals'||view==='forecast'||view==='invest'||(view==='transactions'&&!!rng)}
 let booted=false;
 function openSide(){$('#side').classList.add('open');$('#scrim').classList.add('on');$('#menuBtn').setAttribute('aria-expanded','true');setTimeout(()=>$('.snav a.on')?.focus(),50)}
 function closeSide(quiet){const was=$('#side').classList.contains('open');$('#side').classList.remove('open');$('#scrim').classList.remove('on');$('#menuBtn').setAttribute('aria-expanded','false');if(was&&!quiet&&getComputedStyle($('#menuBtn')).display!=='none')$('#menuBtn').focus()}
@@ -413,6 +413,246 @@ async function planGoals(){const out=$('#gPlanOut'),btn=$('#gPlan');if(!SAMPLE){
  const prompt=`You are a practical personal finance coach. Make a monthly plan across all of this person's savings goals.\n\nGOALS:\n${G.map(goalLine).join('\n')}\n\nFINANCES:\n${finCtx()}\n\nReply in plain text, no markdown, headings or asterisks, under 200 words. First line: whether the goals fit their budget, in one sentence. Then "Priority order:" with the goals in order and a few words why. Then one line per goal starting "- " giving the amount to set aside each month (the total must fit what they realistically have left over). Then one line starting "Biggest lever:" naming the single spending change that would help most, with an amount.`;
  try{await SAMPLE(prompt,{cache:false,onText:({text})=>{out.textContent=text}})}catch(e){out.textContent=aiErr(e)}btn.disabled=false}
 
+/* ---------- projections & investing ---------- */
+const PDEF={age:'',deps:'',regime:'new',slab:'auto',risk:'',fdEF:true,bal:{sav:'',ef:'',fd:'',ppf:'',epf:'',eq:'',gold:'',oth:''},loan:{out:'',rate:'',emi:''},hcover:'',term:'',look:6,oneoffs:true,inv:'',step:5,rates:{}};
+function plan(){if(!S.plan||typeof S.plan!=='object'||Array.isArray(S.plan))S.plan={};const p=S.plan;
+ for(const k in PDEF){const d=PDEF[k];if(d&&typeof d==='object'){if(!p[k]||typeof p[k]!=='object'||Array.isArray(p[k]))p[k]={};for(const j in d)if(p[k][j]==null)p[k][j]=d[j]}else if(p[k]==null)p[k]=d}return p}
+const nv=v=>v===''||v==null||!isFinite(+v)?0:+v;
+const RCHK='7 Dec 2026';
+// [default %, label, source numbers]
+const RATE={sav:[2.5,'Savings account',[]],fd1:[6.25,'SBI FD, 1–2 years',[4]],fd3:[6.4,'SBI FD, 2–3 years',[4]],liq:[6.5,'Liquid fund',[15]],arb:[6.2,'Arbitrage fund',[10]],ppf:[7.1,'PPF',[1]],epf:[8.25,'EPF and VPF',[11]],nsc:[7.7,'NSC',[1]],scss:[8.2,'Senior Citizens Savings Scheme',[1]],
+ eqC:[8,'Index fund, cautious',[8,9]],eqB:[10.5,'Index fund, base case',[8,9]],eqO:[12.5,'Index fund, optimistic',[8,9]],gdC:[5,'Gold, cautious',[14]],gdB:[8,'Gold, base case',[14]],gdO:[11,'Gold, optimistic',[14]],infl:[5.5,'Inflation for planning',[3]],loan:[9,'Car loan rate, if yours isn’t entered',[5]]};
+const rt=k=>{const v=plan().rates[k];return v!==''&&v!=null&&isFinite(+v)?+v:RATE[k][0]};
+const SRC=[
+ ['Small savings rates for Oct–Dec 2026: PPF 7.1%, NSC 7.7%, SCSS and Sukanya Samriddhi 8.2%, unchanged','https://upstox.com/news/personal-finance/investing/small-savings-scheme-interest-rates-for-october-december-2026-announcement-on-september-30/article-200969/'],
+ ['RBI policy, 4 Dec 2026: repo rate raised 0.5 percentage points to 6.00%','https://www.angelone.in/news/research/rbi-monetary-policy-review-report-december-2026-repo-rate-hiked-by-50-bps-to-6-growth-and-inflation-projections'],
+ ['MoSPI: CPI inflation 6.09% in October 2026, food 8.94%','https://www.mospi.gov.in/uploads/latestReleases/latest_release_1794478693814_7c90e80f-9e64-4aa4-b44a-1dc727b0fed9_Press_Release_of_CPI_for_October_2026_.pdf'],
+ ['SBI FD rates: 6.25% for 1–2 years and 6.40% for 2–3 years (general public, under ₹3 crore)','https://www.bankbazaar.com/fixed-deposit/sbi-fixed-deposit-rate.html'],
+ ['SBI car loans: about 8.45–9.5%; sources disagree on prepayment and foreclosure charges','https://www.creditmantri.com/sbi-car-loan-interest-rates/'],
+ ['Income tax for FY 2026-27: new-regime slabs unchanged, no tax up to ₹12 lakh, ₹75,000 standard deduction','https://www.businesstoday.in/amp/personal-finance/tax/story/income-tax-slabs-fy-2026-27-will-rates-change-from-april-1-under-new-tax-rules-details-523303-2026-04-01'],
+ ['Budget 2026: equity long-term gains taxed 12.5% above ₹1.25 lakh, short-term 20%, unchanged for FY27','https://www.business-standard.com/budget/news/budget-2026-ltcg-tax-rates-unchanged-for-fy27-fm-sitharaman-126020100424_1.html'],
+ ['Nifty 50 Total Return Index: about 12.4% a year over 20 years to Feb 2026 (NSE whitepaper)','https://www.bajajamc.com/knowledge-centre/nifty-50-historical-returns'],
+ ['Indian shares vs gold: Nifty 50 TRI about 10.7% a year over 15 years and 11.2% over 20','https://www.finnovate.in/learn/blog/indian-equity-returns-vs-gold-global-markets'],
+ ['Liquid vs arbitrage funds: how each is taxed, and the 2026 STT rise trimming arbitrage returns by about 0.25–0.3%','https://www.tatacapital.com/blog/wealth-services/liquid-vs-arbitrage-funds/'],
+ ['EPF interest of 8.25% for FY 2025-26, ratified by the government','https://theprint.in/economy/govt-ratifies-8-25-pc-epf-interest-rate-for-fy26-to-be-credited-this-month/2963099/'],
+ ['Employer NPS contributions up to 14% of basic pay are deductible under the new regime','https://www.valueresearchonline.com/stories/229044/employer-nps-deduction-new-tax-regime/'],
+ ['Sovereign Gold Bonds: no new issues since February 2024','https://goldenpi.com/blog/bond-news/sovereign-gold-bond-scheme-discontinued-for-new-issues/'],
+ ['Gold in rupees: about 14% a year over 20 years to Aug 2026, 16.5% over 10','https://www.kotakneo.com/investing-guide/articles/gold-investment-india/'],
+ ['Liquid funds returned about 6.5–6.6% over the 12 months to mid-November 2026','https://www.wrightresearch.in/mf/fund/mahindra-liquid-fund-139538/']];
+const sref=(...n)=>n.length?`<sup class="srefs">${n.map(i=>`<button type="button" class="sref" data-src="${i}" aria-label="Source ${i}">${i}</button>`).join('')}</sup>`:'';
+const pc=v=>(Math.abs(v)<.005?0:v).toLocaleString('en-IN',{minimumFractionDigits:1,maximumFractionDigits:2})+'%';
+const pc1=v=>(Math.abs(v)<.05?0:v).toLocaleString('en-IN',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+function big(v){if(S.currency!=='INR'||Math.abs(v)<1e5)return fmt(v);const a=Math.abs(v),s=v<0?'−':'';return a>=1e7?`${s}₹${(a/1e7).toFixed(2).replace(/\.?0+$/,'')} crore`:`${s}₹${(a/1e5).toFixed(1).replace(/\.0$/,'')} lakh`}
+function taxNew(ti){if(ti<=1200000)return 0;let t=0,lo=0;for(const[hi,r]of[[400000,0],[800000,.05],[1200000,.1],[1600000,.15],[2000000,.2],[2400000,.25],[Infinity,.3]]){if(ti>lo)t+=(Math.min(ti,hi)-lo)*r;lo=hi}return Math.min(t,ti-1200000)}
+function slabEst(){const th=S.income*12;if(!(th>0))return 0;let lo=th,hi=th*2;for(let i=0;i<40;i++){const g=(lo+hi)/2;if(g-taxNew(Math.max(0,g-75000))*1.04>th)hi=g;else lo=g}const ti=Math.max(0,lo-75000);return ti<=1200000?0:ti<=1600000?15:ti<=2000000?20:ti<=2400000?25:30}
+const slab=()=>{const v=plan().slab;return v==='auto'||v===''||v==null?slabEst():nv(v)};
+const tRate=()=>slab()/100*1.04;
+const RX={health:/star health|health insur|hdfc ergo|niva bupa|care health|icici lombard|acko|go ?digit|tata aig|aditya birla health|manipal ?cigna|bajaj allianz gen/i,life:/\blic\b|life insur|hdfc life|icici pru|sbi life|max life|axis max|tata aia|kotak life|pnb metlife|bajaj allianz life/i,fd:/fixed deposit|\bf\.?d\b|term deposit/i,rd:/recurring deposit/i,ppf:/\bppf\b|public provident/i,mf:/mutual fund|\bsip\b|zerodha|groww|kuvera|paytm money|\bamc\b|\bcams\b|kfin|indmoney/i,nps:/\bnps\b|national pension|\bpran\b/i,gold:/jewel|\bgold\b|tanishq|kalyan|malabar|gadgil|joyalukkas|senco|caratlane/i};
+function detect(){const o={};for(const k in RX)o[k]=[];for(const k in M)for(const t of M[k]){if(!(t.amt>0))continue;for(const r in RX)if(RX[r].test(t.desc)){o[r].push(t);break}}for(const r in o)o[r].sort((a,b)=>b.date.localeCompare(a.date));return o}
+const med=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2:0};
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const sdev=a=>{const m=mean(a);return a.length>1?Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1)):0};
+function loanCalc(det){const l=plan().loan;const emi=nv(l.emi)||det;const given=nv(l.rate)>0;const rate=given?nv(l.rate):rt('loan');const out=nv(l.out);const r=rate/1200;
+ let n=0;if(out>0&&emi>0)n=r?(r*out<emi?-Math.log(1-r*out/emi)/Math.log(1+r):Infinity):out/emi;const left=n&&isFinite(n)?Math.ceil(n):0;
+ const save=L=>{if(!left||!(L>0))return null;const o2=Math.max(0,out-L);const n2=o2<=0?0:-Math.log(1-r*o2/emi)/Math.log(1+r);return{saved:Math.max(0,emi*(n-n2)-Math.min(L,out)),months:Math.floor(n-n2)}};
+ return{emi,det,rate,given,out,left,never:n===Infinity,intLeft:left?Math.max(0,emi*n-out):0,end:left?shiftKey(thisKey,left):'',save}}
+function fcast(){const p=plan();const look=[3,6,12].includes(+p.look)?+p.look:6;
+ const ks=Object.keys(M).filter(k=>k<thisKey&&tx(k).some(isSpend)).sort().slice(-look);
+ const thr=Math.max(10000,S.income*.1);const mk=t=>mkey(t.desc)||String(t.desc).toLowerCase();
+ const cnt={};for(const k in M){const seen=new Set();for(const t of M[k])if(isSpend(t)&&t.amt>0){const m=mk(t);if(!seen.has(m)){seen.add(m);cnt[m]=(cnt[m]||0)+1}}}
+ const isOne=t=>t.amt>=thr&&!FIXED.includes(t.cat)&&(cnt[mk(t)]||0)<3;
+ const last3=Object.keys(M).filter(k=>k<thisKey&&M[k].length).sort().slice(-3);
+ const fx={};for(const k of last3)for(const t of tx(k))if(isSpend(t)&&FIXED.includes(t.cat)&&t.amt>0){const m=mk(t);const f=fx[m]||(fx[m]={byM:{},desc:t.desc,cat:t.cat,date:''});f.byM[k]=(f.byM[k]||0)+t.amt;if(t.date>=f.date){f.date=t.date;f.desc=t.desc}}
+ const rec=Object.entries(fx).filter(([,f])=>Object.keys(f.byM).length>=Math.min(2,last3.length)).map(([m,f])=>({m,desc:f.desc,cat:f.cat,amt:mean(Object.values(f.byM))})).sort((a,b)=>b.amt-a.amt);
+ const recSet=new Set(rec.map(r=>r.m));const isRec=t=>recSet.has(mk(t));
+ const emiR=rec.filter(r=>r.cat==='EMI & loans');const emi=emiR.reduce((a,r)=>a+r.amt,0);const loan=loanCalc(Math.round(emi));
+ if(!ks.length)return{empty:true,emi,emiDesc:emiR.map(r=>r.desc).join(', '),loan,rec,thr,look,ks,rows:[],fixedNow:0,vari:0,one:0,likely:0};
+ const rows=ks.map(k=>{const t=tx(k).filter(isSpend);const ones=t.filter(isOne);const fixed=sum(t.filter(x=>isRec(x)&&!isOne(x)));const total=sum(t);const one=sum(ones);return{k,total,one,ones,fixed,vari:total-one-fixed}});
+ const fixedNow=rec.reduce((a,r)=>a+r.amt,0),vari=med(rows.map(r=>r.vari)),one=mean(rows.map(r=>r.one));
+ const sig=sdev(rows.map(r=>r.vari+(p.oneoffs?r.one:0)));const infl=rt('infl')/100;const st=stats(thisKey);
+ const months=[];for(let j=0;j<12;j++){const k=shiftKey(thisKey,j);const g=(1+infl)**(j/12);const f=fixedNow-(loan.end&&k>loan.end?Math.min(emi,loan.emi):0);let v=vari*g;const o=p.oneoffs?one*g:0;let sp=f+v+o;if(j===0&&st.spent>sp){v+=st.spent-sp;sp=st.spent}months.push({k,fixed:f,vari:v,one:o,spend:sp,save:S.income-sp})}
+ const spend12=months.reduce((a,m)=>a+m.spend,0),save12=12*S.income-spend12,band=1.28*sig*Math.sqrt(12);
+ const fyY=now.getMonth()>=3?now.getFullYear():now.getFullYear()-1,fyS=fyY+'-04',fyE=(fyY+1)+'-03';const model=fixedNow+vari+(p.oneoffs?one:0);let fyPast=0,fill=0;
+ for(let k=fyS;k<thisKey;k=shiftKey(k,1)){if(tx(k).length)fyPast+=spendSum(tx(k));else{fyPast+=model;fill++}}
+ const fySpend=fyPast+months.filter(m=>m.k<=fyE).reduce((a,m)=>a+m.spend,0);
+ const cats={};for(const r of rows)for(const t of tx(r.k))if(isSpend(t)&&!isOne(t)){(cats[t.cat]||(cats[t.cat]={}))[r.k]=(cats[t.cat][r.k]||0)+t.amt}
+ return{empty:false,look,ks,thr,rows,rec,emi,emiDesc:emiR.map(r=>r.desc).join(', '),loan,fixedNow,vari,one,sig,months,spend12,save12,band,likely:fixedNow+vari+(p.oneoffs?one:0),
+  fy:{y:fyY,spend:fySpend,save:12*S.income-fySpend,fill,end:fyE},cats,isOne}}
+function efInfo(f){const p=plan(),b=p.bal;const reg=f.empty?0:f.fixedNow+f.vari;const target=Math.round(reg*6/1000)*1000;const fd=nv(b.fd);
+ const base=nv(b.ef)+Math.max(0,nv(b.sav)-reg);const have=base+(p.fdEF?fd:0);return{reg,target,have,base,fd,fdUsed:!!p.fdEF&&fd>0,gap:Math.max(0,target-have),gapNoFd:Math.max(0,target-base),months:reg?have/reg:0}}
+const autoInv=f=>f.empty?0:Math.max(0,Math.floor((S.income-f.likely)/500)*500);
+function invAmt(f){const v=plan().inv;return v===''||v==null?autoInv(f):Math.max(0,nv(v))}
+const RISK={low:['Sell',40,'you’d rather not see big falls'],mid:['Wait',60,'you’d wait out a fall'],high:['Buy more',75,'you’d buy more in a fall']};
+function alloc(f){const p=plan(),inv=invAmt(f),ef=efInfo(f),L=f.loan,age=nv(p.age);const rk=RISK[p.risk]?p.risk:'mid';
+ let eqP=RISK[rk][1];if(age)eqP=Math.min(eqP,Math.max(30,110-age));const gdP=10,sfP=100-eqP-gdP;const fl=v=>Math.max(0,Math.floor(v/500)*500);
+ const efM=ef.gap>0&&!f.empty?Math.min(inv,Math.ceil(ef.gap/6/500)*500):0;
+ const sg=G.map(g=>({g,i:gInfo(g)})).filter(x=>x.i.rem>0&&x.g.date&&monthsBetween(thisKey,x.g.date)>=0&&monthsBetween(thisKey,x.g.date)<36);
+ let gLeft=inv-efM;for(const x of sg){x.m=Math.min(gLeft,fl(x.i.plan||x.i.need||0));gLeft-=x.m}const gM=sg.reduce((a,x)=>a+x.m,0);
+ const rest=Math.max(0,inv-efM-gM),eq=fl(rest*eqP/100),gd=fl(rest*gdP/100),sf=rest-eq-gd;
+ const prepay=L.emi>0&&!L.never&&L.rate>rt('ppf')+.5;const loan=prepay?sf:0,ppf=prepay?0:Math.min(sf,12500),fd=sf-loan-ppf;
+ return{inv,efM,efMonths:efM?Math.ceil(ef.gap/efM):0,sg,gM,rest,eq,gd,sf,loan,ppf,fd,eqP,gdP,sfP,rk,prepay,riskSet:!!RISK[p.risk]}}
+function grow(f,A,sc){const p=plan(),b=p.bal,t=tRate();const r={sav:rt('sav')*(1-t),ef:rt('liq')*(1-t),fd:rt('fd3')*(1-t),oth:rt('fd3')*(1-t),ppf:rt('ppf'),epf:rt('epf'),eq:rt('eq'+sc),gold:rt('gd'+sc),loan:f.loan.rate};
+ const v={};for(const k in r)v[k]=k==='loan'?0:nv(b[k]);const tot=()=>Object.values(v).reduce((a,x)=>a+x,0);
+ let gap=efInfo(f).gap,inv=A.inv,put=tot(),pre=0;const cap=f.loan.out>0?f.loan.out:Infinity,preEnd=f.loan.left||36;const step=nv(p.step)/100;const out=[tot()],pin=[put];
+ for(let m=1;m<=120;m++){if(m>1&&(m-1)%12===0)inv*=1+step;for(const k in v)v[k]*=(1+r[k]/100)**(1/12);let c=inv;put+=c;
+  if(gap>0&&A.efM){const e=Math.min(gap,c,A.efM*(inv/A.inv));v.ef+=e;gap-=e;c-=e}
+  v.eq+=c*A.eqP/100;v.gold+=c*A.gdP/100;const s=c*A.sfP/100;if(A.prepay&&m<=preEnd&&pre<cap){const x=Math.min(s,cap-pre);v.loan+=x;pre+=x;v.ppf+=s-x}else v.ppf+=s;
+  if(m%12===0){out.push(tot());pin.push(put)}}
+ return{v:out,put:pin}}
+let FC_=null,WR_=null;
+function renderPlan(){const f=FC_=fcast();renderForecast(f);renderInvest(f);
+ const o=$('#ovPlan');if(o)o.textContent=f.empty?'Projections and investment ideas, once you have a full month of spending.':f.save12>=0?`At this pace you'll save about ${big(f.save12)} in the next 12 months. See where to put it.`:`At this pace you'll spend ${big(-f.save12)} more than you earn in the next 12 months.`}
+function renderForecast(f){const p=plan();$('#fcLook').value=String([3,6,12].includes(+p.look)?+p.look:6);$('#fcOne').checked=!!p.oneoffs;
+ const dflt=!S.setupDone&&S.income===120000;$('#fcInc').hidden=!dflt;$('#fcIncV').textContent=fmt(S.income);
+ const wi=$('#wInv'),ws=$('#wStep');wi.placeholder=fmt(autoInv(f)).replace(/[^\d,]/g,'')+' (what’s left over)';if(document.activeElement!==wi)wi.value=p.inv===''||p.inv==null?'':p.inv;if(document.activeElement!==ws)ws.value=p.step===''||p.step==null?'':p.step;
+ for(const id of ['#fcFig','#wFig'])$(id).closest('.card').hidden=f.empty;$('#fcCats').closest('.g2').hidden=f.empty;$('#fcHow').closest('details').hidden=f.empty;$('.fctools').hidden=f.empty;
+ if(f.empty){$('#fcHead').textContent='Projections need a full month of spending';$('#fcLede').innerHTML=`Once a month has ended with transactions in it, you'll see the next 12 months here. <a class="lnk" href="#import">Upload a past statement</a> to start sooner.`;
+  $('#fcK').innerHTML='';$('#fcNote').textContent='';$('#fcCats tbody').innerHTML=`<tr><td colspan="4" class="empty">No complete months yet.</td></tr>`;$('#fcOnes').innerHTML='<p class="empty">No complete months yet.</p>';$('#fcOneN').textContent='';$('#fcHow').innerHTML='';WR_=null;$('#wT').innerHTML='';$('#wNote').textContent='';drawFc();drawW();return}
+ const n=f.rows.length,first=f.rows[0].k,last=f.rows[n-1].k,reg=f.fixedNow+f.vari,surplus=S.income-f.likely;
+ $('#fcHead').textContent=f.save12>=0?`At this pace you'll save about ${big(f.save12)} in the next 12 months`:`At this pace you'll spend ${big(-f.save12)} more than you earn in the next 12 months`;
+ $('#fcLede').textContent=`Based on your last ${n===1?'complete month':n+' complete months'} (${mShort(first)}${n>1?' – '+mShort(last):''}): regular spending of about ${fmt(reg)} a month, including ${fmt(f.fixedNow)} of fixed bills and EMIs${f.one>0?`, plus one-off purchases averaging ${fmt(f.one)} a month${p.oneoffs?'':' (left out below)'}`:''}. Take-home: ${fmt(S.income)} a month.`;
+ const sp=S.income?Math.round(surplus/S.income*100):0;
+ $('#fcK').innerHTML=[['Likely spending a month',fmt(f.likely),p.oneoffs&&f.one?`Regular ${fmt(reg)}\n+ one-offs ${fmt(f.one)}`:`Regular spending only`],
+  ['Left over a month',fmt(surplus),S.income?`${sp}% of take-home\nyour goal: ${S.savePct}%`:'Set your income in Budget'],
+  ['Saved over 12 months',fmtc(f.save12),`8 in 10 chance: ${fmtc(f.save12-f.band)} to ${fmtc(f.save12+f.band)}`],
+  [`This financial year`,fmtc(f.fy.save),`Saved Apr ${f.fy.y} – Mar ${f.fy.y+1}\nspending ${fmtc(f.fy.spend)}${f.fy.fill?` (${f.fy.fill} month${f.fy.fill>1?'s':''} estimated)`:''}`]]
+  .map(([l,v,d])=>`<div class="kpi"><div class="l">${esc(l)}</div><div class="v"${/^−|^-/.test(v)?' style="color:var(--red)"':''}>${esc(v)}</div><div class="d">${esc(d)}</div></div>`).join('');
+ $('#fcNote').textContent=`Solid bars are past months; lighter bars are projected, with lines showing where 8 in 10 months should land.`;
+ const cs=Object.entries(f.cats).map(([c,o])=>{const vals=f.rows.map(r=>o[r.k]||0);const avg=mean(vals);let tr='';if(n>=4){const h=Math.floor(n/2);const a=mean(vals.slice(-h)),b=mean(vals.slice(0,h));if(a+b>1000&&Math.abs(a-b)>=.15*Math.max(a,b))tr=a>b?`<span class="up">↑ ${b?Math.round((a/b-1)*100)+'%':'New'}</span>`:a?`<span class="dn">↓ ${Math.round((1-a/b)*100)}%</span>`:'<span class="dn">None lately</span>';else tr='<span class="hint">Steady</span>'}
+  const nx=FIXED.includes(c)?avg*12:avg*12*(1+rt('infl')/200);return{c,avg,tr,nx}}).filter(x=>x.avg>=1).sort((a,b)=>b.avg-a.avg);
+ const tot=cs.reduce((a,x)=>a+x.avg,0),totN=cs.reduce((a,x)=>a+x.nx,0);
+ $('#fcCats tbody').innerHTML=cs.slice(0,10).map(x=>`<tr><td>${esc(x.c)}</td><td class="num">${esc(fmt(x.avg))}</td><td class="num">${x.tr||'<span class="hint">—</span>'}</td><td class="num">${esc(fmtc(x.nx))}</td></tr>`).join('')+(cs.length>10?`<tr><td>${cs.length-10} more</td><td class="num">${esc(fmt(cs.slice(10).reduce((a,x)=>a+x.avg,0)))}</td><td></td><td class="num">${esc(fmtc(cs.slice(10).reduce((a,x)=>a+x.nx,0)))}</td></tr>`:'')+`<tr class="tot"><td><b>Total</b></td><td class="num">${esc(fmt(tot))}</td><td></td><td class="num">${esc(fmtc(totN))}</td></tr>`;
+ const ones=f.rows.flatMap(r=>r.ones).sort((a,b)=>b.amt-a.amt);const oneT=sum(ones);
+ $('#fcOneN').textContent=ones.length?`${fmt(oneT)} over ${n} month${n>1?'s':''}`:'';
+ $('#fcOnes').innerHTML=ones.length?`<div class="ones">${ones.slice(0,8).map(t=>`<div class="one"><span class="hint">${esc(fD(t.date).replace(/ \d{4}$/,''))}</span><span>${esc(t.desc)}<small>${esc(t.cat)}</small></span><span class="a">${esc(fmt(t.amt))}</span></div>`).join('')}</div><p class="hint" style="margin-top:10px">${ones.length>8?`And ${ones.length-8} more. `:''}That's ${fmt(f.one)} a month on average${S.income?`, ${Math.round(f.one/S.income*100)}% of take-home`:''}. Payments of ${fmt(f.thr)} or more to a merchant you've paid in fewer than 3 months count as one-offs.</p>`:`<p class="empty">No one-off purchases of ${esc(fmt(f.thr))} or more in this period.</p>`;
+ const A=alloc(f);WR_={B:grow(f,A,'B'),C:grow(f,A,'C'),O:grow(f,A,'O')};const startV=WR_.B.v[0],inf=rt('infl')/100;
+ $('#wNote').textContent=`Starts from ${big(startV)} you have now${startV?'':' (add your balances in Invest)'} plus ${fmt(A.inv)} a month${nv(p.step)?`, rising ${nv(p.step)}% a year`:''}, split as in your Invest plan: ${A.eqP}% shares, ${A.gdP}% gold, ${A.sfP}% safe${A.efM?', after first filling your emergency fund':''}.`;
+ const H=[1,3,5,10];$('#wT').innerHTML=`<thead><tr><th>After</th>${H.map(y=>`<th class="num">${y} year${y>1?'s':''}</th>`).join('')}</tr></thead><tbody>`+[['Optimistic','O'],['Base case','B'],['Cautious','C']].map(([l,k])=>`<tr><td>${l}</td>${H.map(y=>`<td class="num">${esc(big(WR_[k].v[y]))}</td>`).join('')}</tr>`).join('')+
+  `<tr><td>Money you put in</td>${H.map(y=>`<td class="num" style="font-weight:400">${esc(big(WR_.B.put[y]))}</td>`).join('')}</tr><tr><td>Base case in today's money</td>${H.map(y=>`<td class="num" style="font-weight:400">${esc(big(WR_.B.v[y]/(1+inf)**y))}</td>`).join('')}</tr></tbody>`;
+ const L=f.loan,eqs=`${rt('eqC')}%, ${rt('eqB')}% and ${rt('eqO')}%`;
+ $('#fcHow').innerHTML=`<ul>
+<li><b>Regular spending</b> is your typical month: the median of the last ${n} complete month${n>1?'s':''} after taking out one-off purchases, so one unusual month doesn't skew it. Change the period at the top.</li>
+<li><b>One-off purchases</b> are single payments of ${esc(fmt(f.thr))} or more (10% of take-home, at least ₹10,000) to a merchant you've paid in fewer than 3 months, outside rent, EMIs, bills and subscriptions. They're projected at their average monthly rate, because big purchases keep coming even when each one is different.</li>
+<li><b>Fixed bills and EMIs</b> are rent, EMI, bill and subscription payments seen in at least 2 of the last 3 months, at their average amount: ${f.rec.length?esc(f.rec.slice(0,4).map(r=>`${r.desc} ${fmt(r.amt)}`).join(', ')):'none found'}.${L.end?` Your EMI stops after ${esc(mName(L.end))}, from the loan details in Invest.`:L.emi?' Add what you still owe on the loan in Invest and the EMI drops out when it ends.':''}</li>
+<li><b>Transfers</b> to your own accounts, FDs, PPF or people aren't spending, unless you switch that on in Budget.</li>
+<li><b>Prices</b> rise ${rt('infl')}% a year on regular and one-off spending; EMIs stay fixed. Retail inflation was 6.09% in October 2026 and the RBI aims for 4% ${sref(3,2)}.</li>
+<li><b>The range</b> assumes months keep varying as much as they have (by about ${esc(fmt(f.sig))} a month). It's a guide, not a promise.</li>
+<li><b>Income</b> is your take-home from Budget, ${esc(fmt(S.income))} a month, held flat. Raises, bonuses, festival spikes and annual bills not yet in your history aren't included.</li>
+<li><b>Growth</b> uses cautious, base and optimistic returns of ${eqs} a year for shares and ${rt('gdC')}%, ${rt('gdB')}% and ${rt('gdO')}% for gold ${sref(8,9,14)}. Safe money earns ${rt('ppf')}% in PPF${A.prepay?` or ${pc(L.rate)} as car-loan interest saved`:''}; FD and liquid-fund interest is shown after tax at your ${slab()}% slab. Shares and gold are before the 12.5% tax on gains when you sell ${sref(7)}. Change any rate in Invest.</li></ul>`;
+ drawFc();drawW()}
+function drawFc(){const svg=$('#fcChart');if(!svg||view!=='forecast')return;const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const f=FC_;if(!f||f.empty){svg.innerHTML='';return}
+ const act=f.rows.slice(-6).map(r=>({k:r.k,fx:r.fixed,rg:r.vari,one:r.one,a:1}));const pr=f.months.map(m=>({k:m.k,fx:m.fixed,rg:m.vari,one:m.one,a:0}));const all=[...act,...pr],n=all.length;
+ const narrow=W<560,ml=narrow?46:60,mr=12,mt=18,mb=34,pw=W-ml-mr,ph=H-mt-mb,w1=1.28*f.sig;
+ const top=Math.max(S.income,...all.map(x=>x.fx+x.rg+x.one+(x.a?0:w1)),1)*1.06,st=niceStep(top,narrow?4:5),ymax=Math.ceil(top/st)*st;
+ const sl=pw/n,bw=Math.max(4,sl*.62),X=i=>ml+sl*i+sl/2,Y=v=>mt+ph-v/ymax*ph;let g='';
+ for(let v=0;v<=ymax+1e-6;v+=st)g+=`<line x1="${ml}" x2="${ml+pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v?'var(--grid)':'var(--grid2)'}"/><text x="${ml-8}" y="${Y(v)+4}" text-anchor="end">${esc(fmtc(v))}</text>`;
+ all.forEach((x,i)=>{const op=x.a?1:.38;let y0=Y(0);const seg=(v,c)=>{if(v<=0)return'';const h=v/ymax*ph;const s=`<rect x="${X(i)-bw/2}" y="${y0-h}" width="${bw}" height="${Math.max(0,h-(h>2?1:0))}" fill="${c}" opacity="${op}"/>`;y0-=h;return s};
+  const tt=`${mName(x.k)}${x.a?'':' (projected)'}: ${fmt(x.fx+x.rg+x.one)} — fixed ${fmt(x.fx)}, regular ${fmt(x.rg)}${x.one?`, one-offs ${fmt(x.one)}`:''}`;
+  g+=`<g><title>${esc(tt)}</title>${seg(x.fx,'#5e5ce6')}${seg(x.rg,'var(--accent)')}${seg(x.one,'var(--ambF)')}`;
+  if(!x.a&&w1>0){const t=x.fx+x.rg+x.one;g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(t+w1)}" y2="${Y(Math.max(0,t-w1))}" stroke="var(--label2)" stroke-width="1.2" opacity=".55"/><line x1="${X(i)-bw/4}" x2="${X(i)+bw/4}" y1="${Y(t+w1)}" y2="${Y(t+w1)}" stroke="var(--label2)" stroke-width="1.2" opacity=".55"/>`}
+  g+='</g>';const showL=!narrow||i%2===(act.length%2);if(showL)g+=`<text x="${X(i)}" y="${H-14}" text-anchor="middle">${esc(MON[+x.k.slice(5)-1].slice(0,3))}</text>`;if(x.k.slice(5)==='01'||i===0)g+=`<text x="${X(i)}" y="${H-1}" text-anchor="middle" style="font-size:11px">${x.k.slice(0,4)}</text>`});
+ if(act.length){const xd=ml+sl*act.length;g+=`<line x1="${xd}" x2="${xd}" y1="${mt-6}" y2="${mt+ph}" stroke="var(--grid2)" stroke-dasharray="3 3"/><text x="${xd+6}" y="${mt+4}" style="font-weight:600">Projected →</text>`}
+ if(S.income>0)g+=`<line x1="${ml}" x2="${ml+pw}" y1="${Y(S.income)}" y2="${Y(S.income)}" stroke="var(--grnF)" stroke-width="2" stroke-dasharray="6 4"/><text x="${ml+4}" y="${Y(S.income)-6}" style="fill:var(--grn);font-weight:600">Income ${esc(fmtc(S.income))}</text>`;
+ svg.innerHTML=g}
+function drawW(){const svg=$('#wChart');if(!svg||view!=='forecast')return;const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const R=WR_;if(!R){svg.innerHTML='';return}
+ const narrow=W<560,ml=narrow?50:64,mr=narrow?12:104,mt=14,mb=28,pw=W-ml-mr,ph=H-mt-mb;const top=Math.max(...R.O.v,...R.B.put,1)*1.05,st=niceStep(top,4),ymax=Math.ceil(top/st)*st;
+ const X=y=>ml+y/10*pw,Y=v=>mt+ph-v/ymax*ph;let g='';
+ for(let v=0;v<=ymax+1e-6;v+=st)g+=`<line x1="${ml}" x2="${ml+pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v?'var(--grid)':'var(--grid2)'}"/><text x="${ml-8}" y="${Y(v)+4}" text-anchor="end">${esc(fmtc(v))}</text>`;
+ for(let y=0;y<=10;y+=narrow?2:1)g+=`<text x="${X(y)}" y="${H-8}" text-anchor="middle">${y?now.getFullYear()+y:'Now'}</text>`;
+ const pts=a=>a.map((v,i)=>`${X(i)},${Y(v)}`);const line=(a,c,w,d)=>`<polyline points="${pts(a).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}"${d?` stroke-dasharray="${d}"`:''} stroke-linejoin="round"/>`;
+ g+=`<polygon points="${[...pts(R.O.v),...pts(R.C.v).reverse()].join(' ')}" fill="var(--accent)" opacity=".07"/>`+line(R.B.put,'var(--pace)',1.5,'4 3')+line(R.C.v,'var(--ambF)',2)+line(R.O.v,'var(--grnF)',2)+line(R.B.v,'var(--accent)',2.5);
+ if(!narrow){const L=[['Optimistic',R.O.v[10],'var(--grn)'],['Base',R.B.v[10],'var(--pri)'],['Cautious',R.C.v[10],'var(--amb)']].map(x=>({t:x[0],v:x[1],c:x[2],y:Y(x[1])}));for(let i=1;i<L.length;i++)if(L[i].y-L[i-1].y<30)L[i].y=L[i-1].y+30;
+  for(const l of L)g+=`<text x="${ml+pw+8}" y="${l.y}" style="fill:${l.c};font-weight:600">${l.t}</text><text x="${ml+pw+8}" y="${l.y+15}">${esc(fmtc(l.v))}</text>`}
+ svg.innerHTML=g}
+new ResizeObserver(()=>{drawFc();drawW()}).observe($('#fcFig'));new ResizeObserver(()=>drawW()).observe($('#wFig'));
+function steps(f,A){const p=plan(),b=p.bal,ef=efInfo(f),L=f.loan,D=detect(),tr=tRate(),sl=slab(),deps=nv(p.deps),inc=S.income*12,out=[];
+ const lt=x=>x&&`${x.desc} (${fD(x.date)})`;
+ if(f.empty)out.push({st:'now',t:'Emergency fund',b:`Keep 6 months of regular spending where you can reach it within a day. It can be sized once a full month of spending is recorded.`});
+ else out.push({st:ef.gap<=0?'done':'now',t:'Emergency fund',amt:A.efM,b:`Keep <b>6 months of regular spending</b>, ${fmt(ef.target)}, where you can reach it within a day. You have <b>${fmt(ef.have)}</b>${ef.fdUsed?', counting your FD':''}: ${ef.months.toFixed(1)} months.${ef.gap>0?(A.efM?` Put <b>${fmt(A.efM)} a month</b> here and it's full in about ${A.efMonths} month${A.efMonths>1?'s':''}.`:` You need ${fmt(ef.gap)} more.`):''}${ef.gap>0&&!ef.fdUsed&&ef.fd>0?` Your ${fmt(ef.fd)} FD would cover most of it if you count it (tick the box in About you).`:''}${ef.gap>0&&!ef.fd&&D.fd.length?` We found ${fmt(D.fd.reduce((a,t)=>a+t.amt,0))} paid into FDs; if it's still there, add it in About you and it counts.`:''} Keep it in a sweep-in FD or a liquid fund (about ${pc(rt('liq'))} before tax ${sref(15)}), not a savings account at ${pc(rt('sav'))}.`});
+ const hc=nv(p.hcover),hd=D.health[0];
+ out.push(hc>=1000000?{st:'done',t:'Health insurance',b:`Cover of <b>${fmt(hc)}</b>. A super top-up can add ₹50 lakh or more for a small premium if a big-city hospital bill worries you.`}:
+  hc>0?{st:'now',t:'Health insurance',b:`Cover of ${fmt(hc)} is thin for a big-city hospital stay. Aim for <b>₹10 lakh or more</b>; a super top-up over your current policy is the cheapest way.`}:
+  hd?{st:'check',t:'Health insurance',b:`We found a premium of <b>${fmt(hd.amt)}</b> to ${esc(lt(hd))}. Enter the sum insured in About you to check it: ₹10 lakh or more is a sensible minimum in a big city, and a super top-up adds cover cheaply. Premiums aren't tax-deductible under the new regime, but one hospital stay can undo years of saving.`}:
+  {st:'now',t:'Health insurance',b:`No health policy found in your transactions. Before investing, get <b>₹10 lakh or more</b> of family floater cover (your employer's group cover usually ends when you leave the job). Enter your cover in About you if you have one.`});
+ const lf=D.life[0];const need=Math.round((inc*10+L.out)/100000)*100000,tc=nv(p.term);
+ out.push(deps>0?(tc>=need?{st:'done',t:'Term life insurance',b:`Cover of <b>${fmt(tc)}</b> meets the usual 10 times yearly income${L.out?' plus your loan':''} (${fmt(need)}).`}:{st:'now',t:'Term life insurance',b:`With ${deps} ${deps>1?'people':'person'} depending on you, a <b>pure term plan of about ${big(need)}</b> (10 times your yearly take-home${L.out?' plus the loan':''}) costs little at a young age.${tc?` You have ${fmt(tc)}.`:''} Keep insurance and investing separate.${lf?` We saw ${fmt(lf.amt)} to ${esc(lt(lf))}: if that's an endowment or money-back policy, check its surrender value before paying more in.`:''}`}):
+  {st:'na',t:'Term life insurance',b:`Not needed while nobody depends on your income. Buy a pure term plan when that changes; it's cheaper the younger you are. Enter dependants in About you if this is wrong.${lf?` We saw ${fmt(lf.amt)} to ${esc(lt(lf))}: if it's an endowment or money-back policy, its return is usually low; check the surrender value.`:''}`});
+ if(L.emi>0){const car=/car|auto|vehicle/i.test(f.emiDesc),fdP=rt('fd3')*(1-tr),ass=L.given?'':' (assumed: enter yours)';let x=`Your ${car?'car loan':'loan'} costs <b>${pc(L.rate)}</b>${ass}. Every rupee you prepay earns that rate, guaranteed and tax-free${car?", because car-loan interest isn't deductible for salaried people":' (unless it is a home loan, whose interest can cut your tax)'}. That beats an FD (${pc(fdP)} after tax at your slab ${sref(4)}) and PPF (${pc(rt('ppf'))} ${sref(1)}).`;
+  if(L.never)x+=` The EMI you entered doesn't cover the interest; check the numbers.`;else if(L.out){const s=L.save(100000),fd=ef.fdUsed?0:ef.fd,s2=fd>=50000?L.save(fd):null;x+=` You owe ${fmt(L.out)}: about ${L.left} EMIs and <b>${fmt(L.intLeft)} of interest</b> left, ending around ${mName(L.end)}.${s?` Prepaying ₹1 lakh saves about ${fmt(s.saved)} and ${s.months} EMIs.`:''}${s2?` Using your ${fmt(fd)} FD would save about ${fmt(s2.saved)}; breaking an SBI FD early usually costs 0.5–1% of interest.`:''}`}
+  else x+=` Add what you still owe (it's on the bank's app or statement) to see the interest you'd save.`;
+  if(A.prepay&&A.loan)x+=` The plan below sends <b>${fmt(A.loan)} a month</b> here.`;x+=/sbi/i.test(f.emiDesc)&&car?` Check your sanction letter first: reports differ on SBI's charges, from none on new car loans to 3% on foreclosure ${sref(5)}.`:` Check your loan agreement for any prepayment charge first.`;
+  out.push({st:ef.gap>0?'next':'now',t:(L.rate>rt('ppf')+.5?'Prepay the ':'Your ')+(car?'car loan':'loan'),amt:A.loan,b:x})}
+ if(A.sg.length)out.push({st:ef.gap>0?'next':'now',t:'Goals due within 3 years',amt:A.gM,b:`Money needed soon shouldn't be in shares. Put <b>${fmt(A.gM)} a month</b> towards ${esc(A.sg.map(x=>x.g.name).join(', '))} in a recurring deposit or FD that matures before the date.${sl>=20?` If a goal is over a year away, an arbitrage fund is taxed like shares (12.5% after a year) instead of at your ${sl}% slab ${sref(10,7)}.`:''}`});
+ const ppfTE=rt('ppf')/(1-tr),dp=D.ppf.reduce((a,t)=>a+t.amt,0);
+ out.push({st:A.prepay?'later':ef.gap>0?'next':'now',t:'Tax-free safe savings',amt:A.ppf,b:`<b>PPF</b> pays ${pc(rt('ppf'))} tax-free ${sref(1)}, as good as ${pc(ppfTE)} in a taxable FD at your slab. Up to ₹1.5 lakh a year, locked for 15 years with partial withdrawals from year 7.${dp?` We found ${fmt(dp)} paid in${D.ppf[0]?' ('+esc(fD(D.ppf[0].date))+')':''}.`:''}${A.prepay?' It comes after prepaying the loan, which earns more.':''} <b>EPF</b> pays ${pc(rt('epf'))} ${sref(11)}; if your employer offers Voluntary PF, extra contributions earn the same (interest on your own contributions above ₹2.5 lakh a year is taxable). Under the new regime your own NPS contributions get no deduction, but your employer's, up to 14% of basic pay, do: ask HR about corporate NPS ${sref(12)}.`});
+ out.push({st:ef.gap>0?'next':'now',t:'Long-term growth',amt:A.eq,b:`For money you won't need for 7 years or more, a <b>Nifty 50 or Nifty 500 index fund, direct plan</b>, by monthly SIP. With dividends the Nifty 50 has returned about 11–12.4% a year over 20 years ${sref(8,9)}; this page plans on ${pc(rt('eqB'))}. It has also fallen by more than half (2008) and nearly 40% (March 2020), so only money you can leave alone belongs here. Gains above ₹1.25 lakh a year are taxed at 12.5% after a year, 20% within a year ${sref(7)}. Direct plans skip the distributor's commission, which costs regular-plan investors every year.${A.riskSet?'':' Answer the question in About you about a 30% fall to set how much goes here.'}`});
+ const jw=D.gold.filter(t=>/jewel|tanishq|kalyan|malabar|gadgil|joyalukkas|senco|caratlane/i.test(t.desc))[0];
+ out.push({st:'later',t:'A little gold',amt:A.gd,b:`Up to 10% of long-term money in a <b>gold ETF or gold fund</b>, as a hedge when shares fall. Gold has returned about 14% a year in rupees over 20 years ${sref(14)} but has also gone years without rising. New Sovereign Gold Bonds aren't being issued ${sref(13)}.${jw?` If the ${fmt(jw.amt)} at ${esc(jw.desc)} (${esc(fD(jw.date))}) was partly an investment, note that making charges and GST are lost when jewellery is sold; an ETF avoids them.`:''}`});
+ return out}
+const STL={done:['Done','g'],now:['Do now','d'],next:['Next','n'],later:['Later','n'],check:['Check','a'],na:['Not needed','n']};
+function renderInvest(f){const p=plan(),A=alloc(f),S_=steps(f,A),ef=efInfo(f),tr=tRate(),sl=slab(),D=detect();
+ renderIvForm(f,D);const nx=S_.find(s=>s.st==='now'||s.st==='check');
+ $('#ivHead').textContent=nx?`Next best move: ${nx.t.toLowerCase()}`:`The basics are covered: keep investing ${fmt(A.inv)} a month`;
+ $('#ivLede').innerHTML=`Suggestions worked out from your spending and what you enter in <button type="button" class="lnkb" id="ivToForm">About you</button>, with rates and tax rules checked on ${RCHK}. Your tax slab: <b>${sl}%</b>${p.slab==='auto'||!p.slab?' (estimated from your take-home)':''}.`;
+ const lv=$('#ivLever');if(!f.empty&&S.income&&f.one>=S.income*.1){const half=Math.round(f.one/2/500)*500,r=rt('eqB')/1200,fv=half*(((1+r)**120-1)/r);lv.hidden=false;lv.innerHTML=`<b>Biggest lever: one-off purchases.</b> They averaged ${fmt(f.one)} a month over your last ${f.rows.length} months, ${Math.round(f.one/S.income*100)}% of take-home. Halving them frees about ${fmt(half)} a month, which at ${pc(rt('eqB'))} could grow to about ${big(fv)} in 10 years.`}else lv.hidden=true;
+ $('#ivSteps').innerHTML=S_.map((s,i)=>`<div class="step ${s.st}"><span class="no">${s.st==='done'?'✓':i+1}</span><h3>${esc(s.t)}<span class="pill ${STL[s.st][1]}">${STL[s.st][0]}</span>${s.amt?`<span class="amt">${esc(fmt(s.amt))} a month</span>`:''}</h3><p>${s.b}</p></div>`).join('');
+ const rows=[];if(A.efM)rows.push(['Emergency fund','Sweep-in FD or liquid fund',A.efM,`Until it reaches ${fmt(ef.target)}, about ${A.efMonths} month${A.efMonths>1?'s':''}`,'#34c759']);
+ for(const x of A.sg)if(x.m)rows.push([x.g.name,`RD or FD maturing by ${mLong(x.g.date)}`,x.m,'Due within 3 years: keep it safe','#30b0c7']);
+ if(A.eq)rows.push(['Long-term growth','Nifty 50 or Nifty 500 index fund, direct plan, SIP',A.eq,`${A.eqP}% of long-term money: ${RISK[A.rk][2]}${nv(p.age)?`, age ${nv(p.age)}`:''}`,'var(--accent)']);
+ if(A.loan)rows.push([/car|auto|vehicle/i.test(f.emiDesc)?'Car loan prepayment':'Loan prepayment','Park in a sweep-in FD, prepay every few months',A.loan,`Saves ${pc(f.loan.rate)} for sure, better than any safe option after tax`,'#5e5ce6']);
+ if(A.ppf)rows.push(['PPF','Post office or bank PPF account',A.ppf,`${pc(rt('ppf'))} tax-free; up to ₹12,500 a month`,'#5e5ce6']);
+ if(A.fd)rows.push(['Other safe money',sl>=20?'Arbitrage fund (over a year) or 2–3 year FD':'2–3 year FD or Voluntary PF',A.fd,'Above the PPF limit','#af52de']);
+ if(A.gd)rows.push(['Gold','Gold ETF or gold fund',A.gd,`${A.gdP}%, to steady the shares`,'#ff9f0a']);
+ $('#ivSplitH').textContent=A.inv?`Where your ${fmt(A.inv)} a month could go`:'Where your monthly savings could go';
+ const tot=rows.reduce((a,r)=>a+r[2],0)||1;$('#ivBar').innerHTML=rows.map(r=>`<i style="flex:${r[2]/tot};background:${r[4]};color:#fff" title="${esc(r[0])}: ${esc(fmt(r[2]))}">${r[2]/tot>.12?esc(Math.round(r[2]/tot*100)+'%'):''}</i>`).join('');$('#ivBar').hidden=!rows.length;
+ $('#ivSplit').innerHTML=rows.length?`<thead><tr><th>For</th><th>Where</th><th class="num">A month</th></tr></thead><tbody>${rows.map(r=>`<tr><td><span class="dot" style="background:${r[4]}"></span><b>${esc(r[0])}</b><small class="hint" style="display:block">${esc(r[3])}</small></td><td>${esc(r[1])}</td><td class="num">${esc(fmt(r[2]))}</td></tr>`).join('')}</tbody>`:'';
+ $('#ivSplitNote').innerHTML=f.empty?'Once a month of spending is recorded, this splits what you have left over.':!A.inv?`Nothing is left over at your likely spending of ${fmt(f.likely)} a month. <a class="lnk" href="#forecast">See where it goes</a>.`:`${nv(p.inv)||p.inv===0?'Your chosen amount':`What's left over after your likely spending`}; change it in <a class="lnk" href="#forecast">Projections</a>. Rounded to ₹500.${A.efM?` Once the emergency fund is full, spread its ${fmt(A.efM)} across the other lines.`:''}`;
+ const inf=rt('infl'),L=f.loan,age=nv(p.age),eqT=1-.125*1.04;const C=[['Savings account',rt('sav'),rt('sav')*(1-tr),'Any time','None',[]],['Liquid fund',rt('liq'),rt('liq')*(1-tr),'Next working day','Very low',[15,10]],['SBI FD, 1–2 years',rt('fd1'),rt('fd1')*(1-tr),'Penalty if broken early','None',[4]],['SBI FD, 2–3 years',rt('fd3'),rt('fd3')*(1-tr),'Penalty if broken early','None',[4]],
+  ['Arbitrage fund, over a year',rt('arb'),rt('arb')*eqT,'2–3 working days','Very low',[10,7]],['NSC',rt('nsc'),rt('nsc')*(1-tr),'Locked 5 years','None',[1]],['PPF',rt('ppf'),rt('ppf'),'Locked 15 years','None',[1]],['EPF and Voluntary PF',rt('epf'),rt('epf'),'Mostly at retirement','None',[11]]];
+ if(age>=60)C.push(['Senior Citizens Savings Scheme',rt('scss'),rt('scss')*(1-tr),'5 years','None',[1]]);
+ if(L.emi>0&&!L.never)C.push([`Prepaying your ${/car|auto|vehicle/i.test(f.emiDesc)?'car ':''}loan${L.given?'':' (assumed rate)'}`,L.rate,L.rate,'Can’t take it back','None',[5]]);
+ C.push(['Nifty 50 index fund, 7+ years',rt('eqB'),rt('eqB')*eqT,'2–3 working days','High: can fall 40–60%',[8,9,7]],['Gold ETF',rt('gdB'),rt('gdB')*eqT,'2–3 working days','High',[14,7]]);
+ const safe=C.filter(c=>/^(None|Very low)$/.test(c[4])&&!/^EPF/.test(c[0]));const best=safe.reduce((a,c)=>c[2]>a[2]?c:a,safe[0]);
+ $('#ivCmpNote').textContent=`Returns a year at your ${sl}% slab (plus 4% cess), less ${inf}% inflation. Shares and gold are long-run averages, not promises, taxed as if all gains were above the ₹1.25 lakh exemption.`;
+ $('#ivCmp').innerHTML=`<thead><tr><th>Option</th><th class="num">Before tax</th><th class="num">After tax</th><th class="num">After inflation</th><th>Getting money out</th><th>Risk</th></tr></thead><tbody>${C.map(c=>`<tr${c===best?' class="best"':''}><td>${esc(c[0])}${sref(...c[5])}${c===best?' <span class="pill g" style="margin:0 0 0 4px">Best safe</span>':''}</td><td class="num" style="font-weight:400">${pc(c[1])}</td><td class="num">${pc1(c[2])}</td><td class="num${c[2]-inf<=-.05?' neg2':''}">${c[2]-inf<=-.05?'−'+pc1(inf-c[2]):pc1(Math.max(0,c[2]-inf))}</td><td>${esc(c[3])}</td><td>${esc(c[4])}</td></tr>`).join('')}</tbody>`;
+ $('#ivAvoid').innerHTML=[`<b>Endowment, money-back and ULIP policies</b> sold as investments: long lock-ins and usually low returns. Buy term cover and invest separately.`,`<b>Large balances in a savings account</b>: at ${pc(rt('sav'))} it loses about ${pc(Math.max(0,inf-rt('sav')*(1-tr)))} a year to tax and inflation.`,`<b>Regular plans</b> of mutual funds: the direct plan of the same fund costs less every year.`,`<b>Tips, futures and options, and crypto</b> as core savings: SEBI's studies found most individual F&amp;O traders lose money.`].map(x=>`<li>${x}</li>`).join('');
+ $('#ivSrc').innerHTML=SRC.map(([t,u],i)=>`<li id="src${i+1}"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a><span>${esc(u.replace(/^https?:\/\/(www\.)?/,'').split('/')[0])}</span></li>`).join('');
+ const b=$('#ivAsk');if(b)b.hidden=!SAMPLE}
+function renderIvForm(f,D){const p=plan();document.querySelectorAll('#ivForm [data-p]').forEach(el=>{if(el===document.activeElement)return;const [a,c]=el.dataset.p.split('.');const v=c?p[a][c]:p[a];if(el.type==='checkbox')el.checked=!!v;else el.value=v==null?'':v});
+ document.querySelectorAll('[name=ivRisk]').forEach(r=>r.checked=r.value===p.risk);const se=slabEst();$('#ivSlab').options[0].textContent=`Auto (${se}%)`;
+ $('#ivEmi').placeholder=f.emi?String(Math.round(f.emi)):'';
+ const rg=$('#ivRates');if(!rg.childElementCount)rg.innerHTML=Object.entries(RATE).map(([k,[d,l]])=>`<label>${esc(l)} (%)<input type="number" step="0.05" data-rate="${k}" placeholder="${d}" inputmode="decimal"></label>`).join('');
+ rg.querySelectorAll('[data-rate]').forEach(el=>{if(el!==document.activeElement){const v=p.rates[el.dataset.rate];el.value=v==null?'':v}});
+ const sumOf=a=>a.reduce((x,t)=>x+t.amt,0);const it=[];if(f.emi)it.push(`EMI: ${fmt(f.emi)} a month (${esc(f.emiDesc)})`);
+ for(const[k,l]of[['fd','Fixed deposits'],['ppf','PPF'],['mf','Mutual funds or shares'],['nps','NPS'],['rd','Recurring deposits']])if(D[k].length)it.push(`${l}: ${fmt(sumOf(D[k]))} paid in (${D[k].length} payment${D[k].length>1?'s':''}, latest ${esc(fD(D[k][0].date))})`);
+ for(const[k,l]of[['health','Health insurance'],['life','Life insurance']])if(D[k].length)it.push(`${l}: ${fmt(D[k][0].amt)} to ${esc(D[k][0].desc)} (${esc(fD(D[k][0].date))})`);
+ const can=(!nv(p.bal.fd)&&D.fd.length)||(!nv(p.bal.ppf)&&D.ppf.length)||(!nv(p.bal.eq)&&D.mf.length);
+ $('#ivFound').innerHTML=it.length?`<b>Found in your transactions</b><ul>${it.map(x=>`<li>${x}</li>`).join('')}</ul>${can?'<div><button class="btn s t" type="button" id="ivFill">Fill in the blanks from these</button></div>':''}<span class="hint">Amounts paid in, not today's value. Check them.</span>`:'<span class="hint">No investments, loans or insurance found in your transactions yet.</span>'}
+function planCtx(f,A,S_){const p=plan(),b=p.bal,ef=efInfo(f),L=f.loan;return `Take-home income: ${fmt(S.income)} a month. Tax: ${p.regime} regime, ${slab()}% slab. Age: ${p.age||'not given'}. Dependants: ${p.deps||0}. Reaction to a 30% fall: ${RISK[p.risk]?RISK[p.risk][0]:'not given'}.
+Spending: likely ${fmt(f.likely)} a month (regular ${fmt(f.fixedNow+f.vari)}, fixed bills and EMIs ${fmt(f.fixedNow)}, one-off purchases ${fmt(f.one)} a month on average). Projected saving over 12 months: ${fmt(f.save12)}.
+Balances: savings account ${fmt(nv(b.sav))}, emergency fund ${fmt(nv(b.ef))}, FDs ${fmt(nv(b.fd))}${p.fdEF?' (counted as emergency money)':''}, PPF ${fmt(nv(b.ppf))}, EPF ${fmt(nv(b.epf))}, mutual funds and shares ${fmt(nv(b.eq))}, gold ${fmt(nv(b.gold))}, other ${fmt(nv(b.oth))}. Emergency fund target ${fmt(ef.target)}, have ${fmt(ef.have)}.
+Car loan: EMI ${fmt(L.emi)}, rate ${L.rate}%${L.given?'':' (assumed)'}, owed ${L.out?fmt(L.out):'not given'}. Health cover: ${p.hcover?fmt(nv(p.hcover)):'not given'}. Term cover: ${p.term?fmt(nv(p.term)):'not given'}.
+Rates used: FD ${rt('fd3')}%, liquid fund ${rt('liq')}%, PPF ${rt('ppf')}% tax-free, EPF ${rt('epf')}%, index fund ${rt('eqB')}% base case, gold ${rt('gdB')}%, inflation ${rt('infl')}%.
+Plan steps: ${S_.map(s=>`${s.t} [${STL[s.st][0]}]${s.amt?' '+fmt(s.amt)+'/month':''}`).join('; ')}.
+Monthly split of ${fmt(A.inv)}: emergency fund ${fmt(A.efM)}, short goals ${fmt(A.gM)}, index fund ${fmt(A.eq)}, loan prepayment ${fmt(A.loan)}, PPF ${fmt(A.ppf)}, other safe ${fmt(A.fd)}, gold ${fmt(A.gd)}.
+Today: ${todayStr}.`}
+function setP(path,v){const p=plan();const [a,c]=path.split('.');if(c)p[a][c]=v;else p[a]=v;mark('settings');renderPlan()}
+$('#ivForm').addEventListener('input',e=>{const el=e.target;if(el.name==='ivRisk'){setP('risk',el.value);return}const k=el.dataset.p;if(!k)return;setP(k,el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?'':Math.max(0,+el.value)):el.value)});
+$('#ivForm').addEventListener('change',e=>{if(e.target.name==='ivRisk')setP('risk',e.target.value)});
+$('#ivForm').addEventListener('submit',e=>e.preventDefault());
+$('#ivLede').addEventListener('click',e=>{if(!e.target.closest('#ivToForm'))return;$('#ivForm').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});setTimeout(()=>$('#ivForm [data-p=age]').focus({preventScroll:true}),400)});
+$('#ivFound').addEventListener('click',e=>{if(!e.target.closest('#ivFill'))return;const p=plan(),D=detect(),s=a=>a.reduce((x,t)=>x+t.amt,0);let n=0;
+ if(!nv(p.bal.fd)&&D.fd.length){p.bal.fd=Math.round(s(D.fd));n++}if(!nv(p.bal.ppf)&&D.ppf.length){p.bal.ppf=Math.round(s(D.ppf));n++}if(!nv(p.bal.eq)&&D.mf.length){p.bal.eq=Math.round(s(D.mf));n++}
+ mark('settings');renderPlan();toast(n?`Filled in ${n} amount${n>1?'s':''} — check them against today's values`:'Nothing to fill in')});
+$('#ivRates').addEventListener('input',e=>{const k=e.target.dataset.rate;if(!k)return;const p=plan();if(e.target.value==='')delete p.rates[k];else p.rates[k]=+e.target.value;mark('settings');renderPlan()});
+$('#ivRateReset').onclick=()=>{plan().rates={};$('#ivRates').querySelectorAll('input').forEach(i=>i.value='');mark('settings');renderPlan();toast('Back to the researched rates')};
+$('#fcLook').onchange=e=>setP('look',+e.target.value);$('#fcOne').onchange=e=>setP('oneoffs',e.target.checked);
+$('#wInv').oninput=e=>setP('inv',e.target.value===''?'':Math.max(0,+e.target.value));$('#wStep').oninput=e=>setP('step',e.target.value===''?'':Math.min(30,Math.max(0,+e.target.value)));
+document.addEventListener('click',e=>{const s=e.target.closest('.sref');if(!s)return;const go2=()=>{const el=$('#src'+s.dataset.src);if(!el)return;el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});el.classList.add('hl');const a=el.querySelector('a');a&&a.focus({preventScroll:true});setTimeout(()=>el.classList.remove('hl'),1800)};if(view!=='invest'){go('invest');setTimeout(go2,120)}else go2()});
+const _offIvAsk=async()=>{const out=$('#ivAI'),btn=$('#ivAsk');if(!SAMPLE){out.classList.add('on');out.textContent=NOAI;return}out.classList.add('on');out.textContent='Thinking…';btn.disabled=true;
+ const f=FC_||fcast(),A=alloc(f);const prompt=`You are a careful personal finance educator in India. Review this rule-based plan for one person and say what it gets wrong or misses. Use only the numbers given and today's general Indian rules; don't name specific fund schemes or companies.\n\n${planCtx(f,A,steps(f,A))}\n\nReply in plain text, no markdown, headings or asterisks, under 200 words. First line: a one-sentence verdict on the plan. Then up to 4 lines starting "- ", each a specific concern or improvement with amounts. Last line starts "Check first:" and names the one fact they should confirm before acting.`;
+ try{await SAMPLE(prompt,{cache:false,onText:({text})=>{out.textContent=text}})}catch(e){out.textContent=aiErr(e);if(e.code==='not_granted'||e.code==='sampling_disabled')SAMPLE=null}btn.disabled=false;btn.textContent='Ask Claude again'};
+
 /* ---------- toast ---------- */
 let tT;function toast(m,btn,fn){$('#tMsg').textContent=m;const b=$('#tBtn');b.textContent=btn||'';b.onclick=()=>{fn&&fn();$('#toast').classList.remove('on')};$('#toast').classList.add('on');clearTimeout(tT);tT=setTimeout(()=>$('#toast').classList.remove('on'),btn?7000:3200)}
 
@@ -458,7 +698,7 @@ $('#prev').onclick=()=>{cur=shiftKey(cur,-1);renderAll()};$('#next').onclick=()=
 $('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){cur=b.dataset.m;renderAll();go('overview')}});
 
 /* ---------- budget ---------- */
-function budgetChanged(){setFmt();renderOverview();renderExtras();renderBudget();renderHist();mark('settings')}
+function budgetChanged(){setFmt();renderOverview();renderExtras();renderBudget();renderHist();renderPlan();mark('settings')}
 $('#sCur').onchange=e=>{S.currency=e.target.value;budgetChanged();renderTx()};
 $('#sInc').oninput=e=>{S.income=Math.max(0,+e.target.value||0);budgetChanged()};
 $('#sPct').oninput=e=>{S.savePct=Math.min(90,Math.max(0,+e.target.value||0));budgetChanged()};

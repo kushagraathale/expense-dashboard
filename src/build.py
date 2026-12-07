@@ -149,6 +149,7 @@ R('<div class="sfoot"><span class="sync" id="sync">Loading…</span><p id="foot"
 R('<button class="btn" id="aiRead" type="button" hidden>Read with Claude</button>', '')
 R('<button class="btn s" id="aiCat" hidden>Categorise "Other" with Claude</button>', '')
 R('<button class="btn" type="button" id="bAsk" hidden>Ask Claude for a second opinion</button>', '')
+R('<button class="btn" type="button" id="ivAsk" hidden>Ask Claude to check this plan</button>', '')
 R("goals:['Goals','Save towards the things that matter — track progress and get advice']",
   "goals:['Goals','Save towards the things that matter and track your progress']")
 
@@ -185,6 +186,7 @@ J("(SAMPLE?' Try \"Read with Claude\".':' Try a CSV export from your bank.')", "
 J("$('#aiRead').onclick=async()=>", "const _offAiRead=async()=>")
 J("$('#aiCat').onclick=async()=>", "const _offAiCat=async()=>")
 J("$('#bAsk').onclick=async()=>", "const _offAsk=async()=>")
+J("$('#ivAsk').onclick=async()=>", "const _offIvAsk=async()=>")
 J("\nboot();\n}", "\nwindow.__boot=boot;window.__appFlush=async()=>{clearTimeout(saveT);await flush()};\n}")
 js = js.rstrip()
 
