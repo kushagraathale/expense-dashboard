@@ -478,8 +478,7 @@ table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;grid-templ
 <main id="main" tabindex="-1">
 <section class="view" id="v-overview">
  <div class="wrap">
-  <h2 class="find" id="headline">Loading your month…</h2>
-  <p class="lede" id="lede"></p>
+  <h2 class="sr">Summary</h2>
   <div class="setup" id="setup" hidden><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span id="setupT"></span><button class="btn t s" type="button" id="setupGo">Set up budget</button><button class="btn tx s" type="button" id="setupNo">Keep these</button></div>
   <div class="kpis" id="kpis"></div>
   <div class="g2">
@@ -1033,11 +1032,8 @@ function navHide(){$('#mnav').hidden=view==='buy'||view==='import'||view==='goal
 let booted=false;
 function openSide(){$('#side').classList.add('open');$('#scrim').classList.add('on');$('#menuBtn').setAttribute('aria-expanded','true');setTimeout(()=>$('.snav a.on')?.focus(),50)}
 function closeSide(quiet){const was=$('#side').classList.contains('open');$('#side').classList.remove('open');$('#scrim').classList.remove('on');$('#menuBtn').setAttribute('aria-expanded','false');if(was&&!quiet&&getComputedStyle($('#menuBtn')).display!=='none')$('#menuBtn').focus()}
-function renderOverviewR(){const s=statsR();const pn=pName(1),mo=s.mf>=1.5;const sv=s.inc-s.spent;const avg=mo?s.spent/s.mf:s.spent/s.days;
- $('#headline').textContent=s.t.length?`${fmt(s.spent)} spent ${pn}`:rng.p==='all'?'No expenses yet':`No expenses ${pn}`;
- let l=s.t.length?`${s.days} day${s.days>1?'s':''}, ${fD(s.from)} to ${fD(s.to)}${s.live?' (to today)':''}. That's about ${fmt(avg)} a ${mo?'month':'day'}${mo?` against your limit of ${fmt(capOf())}`:''}. Your income for the period comes to ${fmt(s.inc)}, so you ${sv>=0?`saved ${fmt(sv)} (${s.inc?Math.round(sv/s.inc*100):0}% against a ${S.savePct}% goal)`:`spent ${fmt(-sv)} more than you earned`}.`:'Pick another period, add an expense or upload a statement.';
- if(s.xfer>0&&!S.countTransfers)l+=` ${fmt(s.xfer)} in transfers isn't counted as spending.`;
- $('#lede').textContent=l;renderSetup();
+function renderOverviewR(){const s=statsR();const mo=s.mf>=1.5;const sv=s.inc-s.spent;const avg=mo?s.spent/s.mf:s.spent/s.days;
+ renderSetup();
  const pct=s.cap?s.spent/s.cap*100:0;const top=Object.entries(s.byCat).sort((a,b)=>b[1]-a[1])[0];
  const K=[['Spent',fmt(s.spent),`${Math.round(pct)}% of ${fmt(s.cap)}, your limit for the period`,Math.min(pct,100),pct>100?'var(--redF)':'var(--pri)'],
   [mo?'Average a month':'Average a day',fmt(avg),mo?`Limit ${fmt(capOf())} a month`:`Limit about ${fmt(capOf()*12/365)} a day`,null],
@@ -1052,14 +1048,7 @@ function renderCats(s,frac,isCur,lf){const rows=CATS.map(c=>[c,s.byCat[c]||0,(S.
  $('#cats').innerHTML=rows.length?rows.filter(r=>r[1]>0).map(([c,v,l])=>{const cl=l&&v>l+.5?'o':l&&!FIXED.includes(c)&&v>l*Math.max(frac,.85)&&isCur?'w':'';
   return `<div class="cr"><span class="n" title="${esc(c)}">${esc(c)}</span><div class="tr"><i class="${cl}" style="width:${v/sc*100}%"></i>${l?`<u style="left:calc(${l/sc*100}% - 1px)" title="Limit ${esc(fmt(l))}"></u>`:''}</div><span class="a">${esc(fmt(v))}<small>${l?(v>l?fmt(v-l)+' over':fmt(l-v)+' left'):'no limit'}</small></span></div>`}).join('')+`<p class="hint">Black tick marks each category's limit${lf!==1?' for the period':''}.</p>`:`<p class="empty">Categories appear as you add expenses.</p>`}
 function renderOverview(){if(rng)return renderOverviewR();$('#lgSpent').textContent='Spent so far';$('#lgProj').hidden=false;const s=stats(cur);const left=s.cap-s.spent;const mn=MON[+cur.slice(5)-1];
- let h,l;
- if(!s.t.length){h=`No expenses logged for ${mn} yet`;l='Add an expense below or upload a credit card statement to fill this month.'}
- else if(s.isCur){const d=s.cap-s.proj;h=`${fmt(s.spent)} spent so far — on pace to finish ${fmt(Math.abs(d))} ${d>=0?'under':'over'} budget`;
-  l=`Day ${s.day} of ${s.D}. At this rate you'll spend about ${fmt(s.proj)} against a limit of ${fmt(s.cap)}, ${s.inc-s.proj>=0?`and save ${fmt(s.inc-s.proj)} (goal ${fmt(s.target)})`:`which is ${fmt(s.proj-s.inc)} more than you earn`}.`}
- else if(cur>thisKey){h=`${mn} hasn't started yet`;l='Expenses you log with a future date appear here.'}
- else{const sv=s.inc-s.spent;h=`${mn}: ${fmt(s.spent)} spent, ${fmt(sv)} saved`;l=`That's ${s.inc?Math.round(sv/s.inc*100):0}% of income saved against a goal of ${S.savePct}%. Spending was ${fmt(Math.abs(s.cap-s.spent))} ${s.cap>=s.spent?'under':'over'} the limit.`}
- if(s.xfer>0&&!S.countTransfers)l+=` ${fmt(s.xfer)} in transfers isn't counted as spending.`;
- $('#headline').textContent=h;$('#lede').textContent=l;renderSetup();
+ renderSetup();
  const pct=s.cap?s.spent/s.cap*100:0;const vs=s.prevToDay?Math.round((s.spent/s.prevToDay-1)*100):null;
  const sav=s.inc-(s.isCur?s.proj:s.spent);const top=Object.entries(s.byCat).sort((a,b)=>b[1]-a[1])[0];
  const dl=s.isCur?s.D-s.day+1:0;
